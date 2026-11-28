@@ -90,6 +90,7 @@ class DistributionEntry(SolverEntry):
         self.savings_midnight = 0.0  # savings level at the last midnight, splits today off the total
         self._day = ""  # the calendar day savings_midnight belongs to
         self._now = None  # clock of the running solve, set in entry_prerun
+        self._due = False  # entry_postrun has a plan to hand over; entry_apply does
 
         # the solver's entities on the fleet device: the master switch, the live price and the realised saving in money
         HaSwitch(distribution, "optimize", on_changed=self._set_optimize, restore=True, default=False)
@@ -314,17 +315,7 @@ class DistributionEntry(SolverEntry):
             h = lp.horizon
             self._bat_soc.data[12 : 12 + h] = sum(u.cap * u.soc.dest.data[12 : 12 + h] for u in self._units) / total
         self._summarize(lp)
-        # the plan's order per direction over AC; the distribution takes it over while optimize is on, from the next P1 tick
-        if self._units:
-            d.plan_rank = {True: self._rank(lp, lambda u: u.charge.dest.data), False: self._rank(lp, lambda u: u.discharge.dest.data + u.dc_out.dest.data)}
-            # every battery with storage its AC setpoint for this quarter, for the individual mode
-            for u in self._units:
-                u.device.individual = int(1000 * (u.discharge.dest.data[12] + u.dc_out.dest.data[12] - u.charge.dest.data[12])) if u.cap else None
-                if u.device.individual is not None:
-                    u.device.entity_update("individual", u.device.individual)  # shown in HA, where it can also be set by hand
-        if d.optimize:
-            self._apply_plan_mode()
-            d.order_date = 0
+        self._due = True
 
         # "savings_today" runs from forecast to fact: realised since midnight plus the plan's expected
         # saving over the quarters left today. At 00:00 it is a pure estimate, at 24:00 pure realisation,
@@ -343,3 +334,19 @@ class DistributionEntry(SolverEntry):
                 stock, basis, saving = self._walk(stock, basis, charge, discharge, min(charge, gb[i] * 0.25), min(discharge, gs[i] * 0.25), buy[i], sell[i])
                 expected += saving
         d.entity_update("savings_today", self.savings - self.savings_midnight + expected)
+
+    async def entry_apply(self, lp: LpSolver) -> None:
+        if not self._due:
+            return
+        self._due, d = False, self.distribution
+        # the plan's order per direction over AC; the distribution takes it over while optimize is on, from the next P1 tick
+        if self._units:
+            d.plan_rank = {True: self._rank(lp, lambda u: u.charge.dest.data), False: self._rank(lp, lambda u: u.discharge.dest.data + u.dc_out.dest.data)}
+            # every battery with storage its AC setpoint for this quarter, for the individual mode
+            for u in self._units:
+                u.device.individual = int(1000 * (u.discharge.dest.data[12] + u.dc_out.dest.data[12] - u.charge.dest.data[12])) if u.cap else None
+                if u.device.individual is not None:
+                    u.device.entity_update("individual", u.device.individual)  # shown in HA, where it can also be set by hand
+        if d.optimize:
+            self._apply_plan_mode()
+            d.order_date = 0

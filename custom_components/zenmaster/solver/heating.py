@@ -241,6 +241,7 @@ class HeatingHeatPump(Heating):
         self.control_entity = ""  # the number or climate the plan of each quarter is written to
         self.control = "temperature"
         self._written = None  # the plan's last value on control_entity
+        self._due = False  # entry_postrun computed this quarter's value; entry_apply sends it
 
     def entry_config(self, lp: LpSolver) -> None:
         super().entry_config(lp)
@@ -286,9 +287,14 @@ class HeatingHeatPump(Heating):
             step = a.get("step") or a.get("target_temp_step") or 0.5
             value = round(round(value / step) * step, 3)
             value = min(max(value, a.get("min", a.get("min_temp", value))), a.get("max", a.get("max_temp", value)))
-            self._written = value
-            self._send(lp.hass, value)
+            self._written, self._due = value, True
         super().entry_postrun(lp)
+
+    async def entry_apply(self, lp: LpSolver) -> None:
+        # written every quarter, also when the value did not change: a device falls back to its own curve without it
+        if self._due:
+            self._due = False
+            self._send(lp.hass, self._written)
 
     async def calibrate(self, lp: LpSolver, now: datetime) -> None:
         # every week the house as air and mass from the last year of heating days
