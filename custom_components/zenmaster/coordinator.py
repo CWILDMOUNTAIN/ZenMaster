@@ -429,6 +429,7 @@ class Coordinator:
             if not self.distribution.planning:  # the solver is off: no plan, the fleet runs on its own control
                 return
             x = await self.solver.run(now or dt_util.now())
+            await self.solver.apply()  # only this run writes to the devices
             self.distribution.entity_update("run_duration", time.monotonic() - start)
         if x is not None:
             async_dispatcher_send(self.hass, f"{DOMAIN}_plan")

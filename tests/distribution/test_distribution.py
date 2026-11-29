@@ -606,6 +606,7 @@ def _solve(dist: Distribution, buy: list[float], sell: list[float], meters: dict
 
     lp.init([_Inputs(), dist.solver_entry])
     assert asyncio.run(lp.run(datetime(2026, 1, 1, 12, 0))) is not None and lp._last_lp_status == 0
+    asyncio.run(lp.apply())
 
 
 def test_a_solve_without_prices_holds_the_fleet_at_zero_while_optimize_is_on() -> None:

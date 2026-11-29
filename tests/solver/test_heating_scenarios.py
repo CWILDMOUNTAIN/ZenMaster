@@ -1,4 +1,5 @@
 import asyncio
+from contextlib import suppress
 from datetime import datetime, timezone
 from types import SimpleNamespace
 
@@ -363,9 +364,13 @@ def test_heat_pump_writes_the_plan_in_its_control_type() -> None:
         h.control, lp.hass.calls = control, []
         lp.hass.get = lambda entity_id, a=attributes: SimpleNamespace(state="0", attributes=a)
         h.entry_postrun(lp)
+        with suppress(StopIteration):  # the fake hass runs its own loop for the write, so the apply is stepped without one
+            h.entry_apply(lp).send(None)
         assert lp.hass.calls == [("number", "set_value", want)], f"{control} must write {want}"
     # every quarter is written, also when the value did not change: a device falls back to its own curve without it
     h.entry_postrun(lp)
+    with suppress(StopIteration):
+        h.entry_apply(lp).send(None)
     assert lp.hass.calls == [("number", "set_value", 20.0)] * 2
 
 
