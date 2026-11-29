@@ -1,4 +1,5 @@
 import asyncio
+from contextlib import suppress
 from datetime import datetime, timezone
 from types import SimpleNamespace
 
@@ -358,25 +359,47 @@ def test_heat_pump_writes_the_plan_in_its_control_type() -> None:
     lp, grid, h, x = _house_lp([0.3] * 96, 5.0, datetime(2026, 6, 28, 12, 0))
     h.control_entity, lp.hass = "number.heat_pump", _Hass("0")
     h.power.dest.data[12:108], h.temp.dest.data[13], h.max_power, h._tmin[0] = 0.0, 20.5, 2.4, 19.0
-    h.power.dest.data[12:14] = 1.2  # a run of half an hour, the shortest the MHI makes
+    h.power.dest.data[12:108] = 1.2  # a flat plan: the mean of three quarters leaves it as it is
     for control, attributes, want in (("capacity", {"step": 1}, 50.0), ("power", {"step": 1, "unit_of_measurement": "W"}, 1200.0), ("delta", {"step": 0.5}, 1.5), ("temperature", {"step": 0.5, "max": 20.0}, 20.0)):
         h.control, lp.hass.calls = control, []
         lp.hass.get = lambda entity_id, a=attributes: SimpleNamespace(state="0", attributes=a)
         h.entry_postrun(lp)
+        with suppress(StopIteration):  # the fake hass runs its own loop for the write, so the apply is stepped without one
+            h.entry_apply(lp).send(None)
         assert lp.hass.calls == [("number", "set_value", want)], f"{control} must write {want}"
     # every quarter is written, also when the value did not change: a device falls back to its own curve without it
     h.entry_postrun(lp)
+    with suppress(StopIteration):
+        h.entry_apply(lp).send(None)
     assert lp.hass.calls == [("number", "set_value", 20.0)] * 2
 
 
 def test_the_plan_only_keeps_runs_the_heat_pump_can_make() -> None:
-    # a gap of one quarter is closed, small blocks go to fewer quarters at 0.6 kW or more with the same energy, a lone small quarter drops out
-    p = np.array([0.0, 0.9, 0.9, 0.0, 0.9, 0.3, 0.0, 0.0, 0.5, 0.5, 0.4, 0.0, 0.0, 0.2, 0.0])
-    out = HeatingHeatPump()._runs(p, np.full(len(p), 0.6))
-    assert out[1:6] == pytest.approx([0.6] * 5)  # 3.0 kW-quarters over 0.9 0.9 0 0.9 0.3: the gap closed, five quarters of 0.6
-    assert out[8:11] == pytest.approx([0.7, 0.7, 0.0])  # 1.4 kW-quarters: two quarters of 0.7
-    assert out[13] == 0.0  # 0.2 kW alone is no run
-    assert out.sum() == pytest.approx(p[:11].sum())
+    # under 0.6 kW is saved up and runs at 0.6 kW for at least half an hour, a quarter from 0.6 kW goes as planned
+    assert HeatingHeatPump()._runs(np.full(6, 0.4)) == pytest.approx([0.0, 0.6, 0.6, 0.0, 0.6, 0.6])
+    # a lone quarter runs on for its half hour, and the quarters after it first pay that back
+    assert HeatingHeatPump()._runs(np.array([2.5, 0.0, 0.0, 0.4, 0.4, 0.4, 0.4])) == pytest.approx([2.5, 0.6, 0.0, 0.0, 0.0, 0.6, 0.6])
+    # a plan from 0.6 kW keeps its shape, a gap of one quarter stays a gap once the half hour is run
+    assert HeatingHeatPump()._runs(np.array([2.5, 2.5, 0.0, 0.9, 0.6])) == pytest.approx([2.5, 2.5, 0.0, 0.9, 0.6])
+
+
+def test_the_savings_carry_over_to_the_next_plan() -> None:
+    # every quarter a new plan of 0.4 kW: the first quarter of each plan goes to the heat pump, off, then half an hour at 0.6 kW
+    h, sent = HeatingHeatPump(), []
+    for settle in (12, 11, 11, 12, 11):  # the fourth plan is a second run in the same quarter
+        h.power = SimpleNamespace(dest=SimpleNamespace(data=np.full(18, 0.4)))
+        h.entry_postrun(SimpleNamespace(horizon=6, settle=settle, hass=None, price_buy=None, summary=[]))
+        sent.append(float(h.power.dest.data[12]))
+    assert sent == pytest.approx([0.0, 0.6, 0.6, 0.6, 0.0])
+
+
+def test_a_spike_in_the_plan_is_spread_over_three_quarters() -> None:
+    # a quarter that is a little cheaper does not make the heat pump jump: every quarter is the mean of itself and the two after it, at most a quarter off its own plan
+    for plan, want in (([0.8, 0.8, 2.4, 0.8, 0.8, 0.8], [1.0, 1.0, 1.8, 0.8, 0.8, 0.8]), ([1.2, 1.2, 0.0, 0.0, 0.0, 0.0], [0.9, 0.9, 0.0, 0.0, 0.0, 0.0])):
+        h = HeatingHeatPump()
+        h.power = SimpleNamespace(dest=SimpleNamespace(data=np.r_[np.zeros(12), plan]))
+        h.entry_postrun(SimpleNamespace(horizon=6, settle=12, hass=None, price_buy=None, summary=[]))
+        assert h.power.dest.data[12:] == pytest.approx(want)
 
 
 def test_free_solar_does_not_start_a_run() -> None:

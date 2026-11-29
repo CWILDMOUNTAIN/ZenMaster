@@ -1,4 +1,4 @@
-"""Select platform for the ZenMaster integration."""
+"""Select platform for the integration."""
 
 from __future__ import annotations
 

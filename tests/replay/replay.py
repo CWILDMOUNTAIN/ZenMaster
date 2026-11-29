@@ -17,9 +17,9 @@ if "homeassistant" not in sys.modules:
 
 from conftest import fake_hass  # noqa: E402
 from custom_components.zenmaster.binary_sensor import HaBinarySensor  # noqa: E402
-from custom_components.zenmaster.const import Phase  # noqa: E402
+from custom_components.zenmaster.const import DistributionMode, DistributionModi, Phase  # noqa: E402
 from custom_components.zenmaster.device import REPORT_WAIT_S, DeviceState, DistributionDevice, ProfileCharge, ProfileDischarge  # noqa: E402
-from custom_components.zenmaster.distribution import Distribution, DistributionMode, DistributionModi  # noqa: E402
+from custom_components.zenmaster.distribution import Distribution  # noqa: E402
 from custom_components.zenmaster.number import HaNumber  # noqa: E402
 from custom_components.zenmaster.select import HaSelect  # noqa: E402
 from custom_components.zenmaster.sensor import HaSensor  # noqa: E402

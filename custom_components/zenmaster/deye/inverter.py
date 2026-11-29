@@ -11,9 +11,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 
 from ..config import IDENTITY, ConfigField
-from ..const import DOMAIN, PANEL_TITLE
+from ..const import DOMAIN, PANEL_TITLE, DistributionMode
 from ..device import DeviceState, DistributionDevice, ProfileCharge, ProfileDischarge
-from ..distribution import DistributionMode
 from ..entity import EntityDevice
 from ..modbus import decode, text
 from ..sensor import HaSensor

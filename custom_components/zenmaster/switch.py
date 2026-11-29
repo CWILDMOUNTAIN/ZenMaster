@@ -1,4 +1,4 @@
-"""Switch platform for the ZenMaster integration."""
+"""Switch platform for the integration."""
 
 from __future__ import annotations
 

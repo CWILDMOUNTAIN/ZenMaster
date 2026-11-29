@@ -17,6 +17,7 @@ class ZenMasterConfigFlow(ConfigFlow, domain=DOMAIN):
     """Single-instance flow with no fields: everything is configured in the panel; the vendor devices are subentries."""
 
     VERSION = 2
+    MINOR_VERSION = 2
 
     def __init__(self) -> None:
         self._found: list[ConfigSubentryData] = []  # devices identified over their local API or Bluetooth before the entry existed

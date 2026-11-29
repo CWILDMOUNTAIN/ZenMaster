@@ -12,7 +12,7 @@ from custom_components.zenmaster.modbus import decode, encode, text
 from custom_components.zenmaster.number import HaNumber
 from custom_components.zenmaster.select import HaSelect
 from custom_components.zenmaster.sensor import HaSensor
-from custom_components.zenmaster.distribution import DistributionMode
+from custom_components.zenmaster.const import DistributionMode
 from conftest import fake_hass
 from test_subentries import _coord
 

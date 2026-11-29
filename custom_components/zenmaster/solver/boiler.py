@@ -89,6 +89,7 @@ class BoilerHeatPump(Heating):
         self._stepped = 0.0
         self._run: list | None = None
         self._tapped = 0.0
+        self._due = False  # entry_prerun decided on a setpoint this run; entry_apply writes it
 
     async def command(self, hass, action: str) -> None:
         # start: the fill of the day again in this quarter; the solve that follows takes it up at the level the model gives
@@ -309,8 +310,8 @@ class BoilerHeatPump(Heating):
         if target:
             reasons.append({"at": 12, "code": "boiler_disinfect" if self._disinfect else "boiler_fill", "v": {"target": round(float(target), 1)}})
 
-        # the target itself goes to the unit, so the unit stops there too; what it actually draws back onto its phase
-        self.write_setpoint(self._target if self._target else None)
+        # the target itself goes to the unit in entry_apply, so the unit stops there too; what it actually draws back onto its phase
+        self._due = True
         self.status = EntryStatus.running if self._target else EntryStatus.none
         self.data.data[12] = self._meter[0] / 1000.0
 
@@ -324,6 +325,12 @@ class BoilerHeatPump(Heating):
             self.data.data[13:12 + self.fill_quarters(outside)] = self.max_power
         # what it draws now and the block ahead on its phase, so the plan keeps room for it
         lp.phase_add(self.phase, self.data.data[12:])
+
+    async def entry_apply(self, lp: LpSolver) -> None:
+        # the target itself goes to the unit, so the unit stops there too
+        if self._due:
+            self._due = False
+            self.write_setpoint(self._target if self._target else None)
 
     async def restore(self, hass) -> None:
         d = await self.load_params(hass)

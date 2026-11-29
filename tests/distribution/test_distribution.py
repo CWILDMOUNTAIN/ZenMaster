@@ -10,9 +10,9 @@ import pytest
 from conftest import fake_hass
 import custom_components.zenmaster.distribution as distribution_module
 from custom_components.zenmaster.binary_sensor import HaBinarySensor
-from custom_components.zenmaster.const import Phase
+from custom_components.zenmaster.const import DistributionMode, Phase
 from custom_components.zenmaster.device import DeviceState, DistributionDevice, ProfileCharge, ProfileDischarge
-from custom_components.zenmaster.distribution import Distribution, DistributionMode
+from custom_components.zenmaster.distribution import Distribution
 from custom_components.zenmaster.number import HaNumber
 from custom_components.zenmaster.select import HaSelect
 from custom_components.zenmaster.solver.battery import DistributionEntry
@@ -74,7 +74,7 @@ def run(dist: Distribution, demand: int, start: float, ticks: int) -> float:
 def test_the_restored_optimize_switch_reaches_the_flag() -> None:
     dist = make_distribution([FakeDevice("a", 50.0)])
     switch = dist.entities["optimize"]
-    dist.device_load({switch._attr_unique_id: "on"})
+    dist.device_load({switch.internal_integration_suggested_object_id: "on"})
     assert dist.optimize is True, "the switch hangs on this device, so its restored state must land on the flag entry_postrun reads"
 
 
@@ -98,6 +98,24 @@ def test_a_self_regulating_device_is_not_counted_as_fleet_output() -> None:
         steered.power_actual = steered.power_setpoint
     assert 280 <= steered.power_setpoint <= 300, "the steered device covers only what the meter still shows, not the external 500 W as well"
     assert external.power_setpoint == 0, "an external device gets no command"
+
+
+@pytest.mark.parametrize(("smart_mode", "grid_in", "home_out", "grid_off_power", "share"), [
+    (0, 1021, 0, 1008, 0),  # idle: the socket runs through the grid side
+    (1, 0, 0, 1072, 0),  # idle: the battery feeds the socket, P1 does not see it
+    (0, 1258, 0, 1059, -199),  # charging 200
+    (1, 200, 0, 1065, -200),
+    (0, 860, 0, 1061, 201),  # discharging 200: the house gets nothing, the grid side carries the socket less the battery
+    (1, 0, 199, 1075, 199),
+    (0, 0, 300, -300, 0),  # a micro inverter feeds 300 W in through the socket, out through the grid side
+    (1, 0, 0, -300, 0),  # the same feed-in with smartMode 1 goes into the battery, the grid side stays at the setpoint
+])
+def test_the_off_grid_socket_counts_by_smart_mode(smart_mode: int, grid_in: int, home_out: int, grid_off_power: int, share: int) -> None:
+    # measured on a SolarFlow 2400 AC with about 1060 W on its socket: the fleet counts the battery's share in the house, the device's own rounding aside
+    d = FakeDevice("d", 50.0)
+    d.power_actual, d.grid_off_power, d.smart_mode = home_out - grid_in, grid_off_power, smart_mode
+    dist = make_distribution([d])
+    assert abs(dist.update_telemetry(0) - share) <= 15
 
 
 def test_deadband_does_not_dispatch() -> None:
@@ -588,6 +606,7 @@ def _solve(dist: Distribution, buy: list[float], sell: list[float], meters: dict
 
     lp.init([_Inputs(), dist.solver_entry])
     assert asyncio.run(lp.run(datetime(2026, 1, 1, 12, 0))) is not None and lp._last_lp_status == 0
+    asyncio.run(lp.apply())
 
 
 def test_a_solve_without_prices_holds_the_fleet_at_zero_while_optimize_is_on() -> None:

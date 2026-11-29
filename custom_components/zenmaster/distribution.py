@@ -8,7 +8,6 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import timedelta
-from enum import Enum
 from pathlib import Path
 from typing import Any
 
@@ -21,7 +20,7 @@ from homeassistant.util import dt as dt_util
 
 from .button import HaButton
 from .config import ConfigField
-from .const import DOMAIN, PANEL_TITLE, Phase, PhaseModi, watt_factor
+from .const import DOMAIN, PANEL_TITLE, DistributionMode, DistributionModi, Phase, PhaseModi, watt_factor
 from .device import DeviceState, DistributionDevice
 from .entity import EntityDevice, snakecase
 from .number import HaNumber
@@ -45,19 +44,6 @@ PHASE_MIN_EVENTS, PHASE_SURE_EVENTS = 5, 10  # clean events needed for a verdict
 PHASE_SURE, PHASE_OTHER = 0.9, 0.3  # the ratio a device must show on its own phase, and the most the other two may show
 PHASE_MARGIN_W = 230  # 1 A at 230 V: a phase at its limit is landed this far under it
 REPLAY_HOURS = 24  # the window the export button pulls from the recorder
-
-
-class DistributionMode(Enum):
-    OFF = 0
-    MANUAL = 1
-    SMART = 2
-    SMART_DISCHARGING = 3
-    SMART_CHARGING = 4
-    STORE_SOLAR = 5
-    INDIVIDUAL = 6  # every battery its own setpoint from the plan
-
-
-DistributionModi = {m: m.name.lower() for m in DistributionMode}  # the select options keyed on the mode itself; the lowercase names are the translation keys
 
 
 @dataclass
@@ -352,8 +338,8 @@ class Distribution(EntityDevice):
         for d in self.devices:
             if d.state <= DeviceState.EXTERNAL:
                 continue  # not ours: it sits in the meter reading like any other load
-            # a bypassing device counts what passes through (DC solar and what the off-grid socket feeds in) as house baseline, what the socket draws as house load
-            power_actual += d.power_actual - (min(d.power_actual, d.solar + max(0, -d.grid_off_power)) if d.bypass else 0) + max(0, d.grid_off_power)
+            # a bypassing device counts the DC solar that passes through as house baseline; the off-grid socket sits in the grid side only with smartMode 0, so only then it is added back with its sign (negative is a feed-in)
+            power_actual += d.power_actual - (min(d.power_actual, d.solar) if d.bypass else 0) + (0 if d.smart_mode else d.grid_off_power)
             kwh += d.kwh * (d.soc - d.soc_min) / 100
             self.sp[d.power_phase or Phase.all] += d.power_setpoint  # Phase.all is 0, so a device without a known phase lands on the three-phase slot as well
             self.actual[d.power_phase or Phase.all] += d.power_actual

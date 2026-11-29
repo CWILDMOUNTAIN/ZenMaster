@@ -288,8 +288,9 @@ def test_a_lost_switch_command_is_sent_again() -> None:
     # the plan puts the block at 'now'
     lp = SimpleNamespace(hass=h, price_buy=SimpleNamespace(data=[0.2] * 250), settle=12, globals={}, reasons={}, place_block=lambda *a: (0, 0.0, 0))
 
-    asyncio.run(d.entry_prerun(lp, now))
-    asyncio.run(d.entry_prerun(lp, now))
+    for _ in range(2):
+        asyncio.run(d.entry_prerun(lp, now))
+        asyncio.run(d.entry_apply(lp))
     assert h.turned_off == [("turn_on", "switch.dw"), ("turn_on", "switch.dw")], "een verloren commando moet opnieuw"
     assert d.busy is False, "bezig pas als er stroom loopt"
 
@@ -297,6 +298,7 @@ def test_a_lost_switch_command_is_sent_again() -> None:
     assert d.busy is True and d.status.name == "running"
     h.turned_off.clear()
     asyncio.run(d.entry_prerun(lp, now))
+    asyncio.run(d.entry_apply(lp))
     assert h.turned_off == [], "eenmaal draaiend hoeft er niets meer gestuurd te worden"
 
 
@@ -314,6 +316,7 @@ def test_the_switch_being_on_voids_the_arming() -> None:
     lp = SimpleNamespace(hass=h, price_buy=SimpleNamespace(data=[0.2] * 250), settle=12, globals={}, reasons={}, place_block=lambda *a: (0, 0.0, 0))
 
     asyncio.run(d.entry_prerun(lp, now))
+    asyncio.run(d.entry_apply(lp))
     assert d.armed is False and d.status.name == "none"
     assert h.turned_off == [], "met de schakelaar aan hoort er niets geschakeld te worden"
 
@@ -367,11 +370,13 @@ def test_an_unavailable_switch_is_left_alone() -> None:
     lp = SimpleNamespace(hass=h, price_buy=SimpleNamespace(data=[0.2] * 250), settle=12, globals={}, reasons={}, place_block=lambda *a: (0, 0.0, 0))
 
     asyncio.run(d.entry_prerun(lp, now))
+    asyncio.run(d.entry_apply(lp))
     assert d.armed is True, "onbekende stand mag de arming niet wissen"
     assert h.turned_off == [], "en er wordt niets geschakeld zolang we de stand niet zien"
 
     h.states = SimpleNamespace(get=lambda eid: None)  # the entity does not exist yet right after a restart
     asyncio.run(d.entry_prerun(lp, now))
+    asyncio.run(d.entry_apply(lp))
     assert h.turned_off == [], "een ontbrekende entiteit is geen bewijs dat de schakelaar uit staat"
 
 
@@ -419,6 +424,7 @@ def test_with_a_pause_button_the_start_is_paused_and_resumed() -> None:
     # resumed, also though a button never reads "off"
     lp, now = _planned_now(d, h)
     asyncio.run(d.entry_prerun(lp, now))
+    asyncio.run(d.entry_apply(lp))
     assert h.turned_off[-1] == ("press", "button.dw_resume")
 
 
@@ -435,6 +441,7 @@ def test_with_remote_start_the_start_button_is_pressed_in_its_window() -> None:
     lp, now = _planned_now(d, h)
     h.states = SimpleNamespace(get=lambda eid: SimpleNamespace(state="on"))
     asyncio.run(d.entry_prerun(lp, now))
+    asyncio.run(d.entry_apply(lp))
     assert d.armed is True and d.status.name == "planned" and h.turned_off == [("press", "button.dw_start")]
 
     # hands off while armed: nothing is pressed
@@ -451,6 +458,7 @@ def test_with_an_automation_nothing_is_switched() -> None:
     assert d.armed is True and d.status.name == "armed"
     lp, now = _planned_now(d, h)
     asyncio.run(d.entry_prerun(lp, now))
+    asyncio.run(d.entry_apply(lp))
     assert d.status.name == "planned" and h.turned_off == []
 
 

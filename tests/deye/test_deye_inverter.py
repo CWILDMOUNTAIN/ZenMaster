@@ -12,7 +12,7 @@ from custom_components.zenmaster.deye.driver import DeyeDriver
 from custom_components.zenmaster.deye.inverter import CHARGE_A, DISCHARGE_A, GRID_CHARGE, GRID_CHARGE_A, POWERS, RATED, SELL_POWER, SOCS, SOURCES, TOU, WORK_MODE
 from custom_components.zenmaster.deye.logger import ModbusTcp, crc16
 from custom_components.zenmaster.device import DeviceState
-from custom_components.zenmaster.distribution import DistributionMode
+from custom_components.zenmaster.const import DistributionMode
 from custom_components.zenmaster.sensor import HaSensor
 from conftest import fake_hass
 from test_subentries import _coord

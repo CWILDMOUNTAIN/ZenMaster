@@ -3,10 +3,15 @@
 from __future__ import annotations
 
 import asyncio
+import base64
+import hashlib
 import json
 import logging
+import random
+import ssl
 import time
-from datetime import datetime, timedelta
+from collections.abc import Callable
+from datetime import datetime
 from logging.handlers import RotatingFileHandler
 from types import SimpleNamespace
 from typing import Any, NamedTuple
@@ -16,27 +21,48 @@ from aiohttp import ClientTimeout
 from bleak import BleakClient
 from bleak_retry_connector import establish_connection
 from homeassistant.components import bluetooth, network
-from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from homeassistant.helpers.event import async_track_time_interval
 
 from ..config import ConfigField
 from ..const import DOMAIN
 from ..device import DeviceState, DistributionDevice
 from ..driver import Driver
 from ..entity import EntityDevice
-from ..update import HaUpdate
 from .battery import ZendureBattery
-from .broker import ZendureBroker, masked
+from .broker import Connection, ZendureBroker, masked
 from .device import COMMAND_CHAR, READ_CHAR, ConnectionType, ZendureDevice
-from .firmware import FirmwareCatalog, manifest, versions
-from .local_api import API_PATH, ZendureApiView
 from .smartmeter import ZendureSmartMeter
 from .solarflow import ZendureHub, ZendureHyper, ZendureLegacy, ZendureSolarFlow
 
 _LOGGER = logging.getLogger(__name__)
 
+SF_HAKEY = "C*dafwArEOXK"
 USER_ID = 38555  # the cloud sends this account id in its replies (captured 2026-08-24); the device seems to expect it
+
+# the Zendure brokers only offer EMQX's stock RootCA: the chain is checked against it, the name not, the server cert carries none
+CLOUD_PORT = 8883
+CLOUD_TLS = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+CLOUD_TLS.check_hostname = False
+CLOUD_TLS.load_verify_locations(cadata="""-----BEGIN CERTIFICATE-----
+MIIDUTCCAjmgAwIBAgIJAPPYCjTmxdt/MA0GCSqGSIb3DQEBCwUAMD8xCzAJBgNV
+BAYTAkNOMREwDwYDVQQIDAhoYW5nemhvdTEMMAoGA1UECgwDRU1RMQ8wDQYDVQQD
+DAZSb290Q0EwHhcNMjAwNTA4MDgwNjUyWhcNMzAwNTA2MDgwNjUyWjA/MQswCQYD
+VQQGEwJDTjERMA8GA1UECAwIaGFuZ3pob3UxDDAKBgNVBAoMA0VNUTEPMA0GA1UE
+AwwGUm9vdENBMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAzcgVLex1
+EZ9ON64EX8v+wcSjzOZpiEOsAOuSXOEN3wb8FKUxCdsGrsJYB7a5VM/Jot25Mod2
+juS3OBMg6r85k2TWjdxUoUs+HiUB/pP/ARaaW6VntpAEokpij/przWMPgJnBF3Ur
+MjtbLayH9hGmpQrI5c2vmHQ2reRZnSFbY+2b8SXZ+3lZZgz9+BaQYWdQWfaUWEHZ
+uDaNiViVO0OT8DRjCuiDp3yYDj3iLWbTA/gDL6Tf5XuHuEwcOQUrd+h0hyIphO8D
+tsrsHZ14j4AWYLk1CPA6pq1HIUvEl2rANx2lVUNv+nt64K/Mr3RnVQd9s8bK+TXQ
+KGHd2Lv/PALYuwIDAQABo1AwTjAdBgNVHQ4EFgQUGBmW+iDzxctWAWxmhgdlE8Pj
+EbQwHwYDVR0jBBgwFoAUGBmW+iDzxctWAWxmhgdlE8PjEbQwDAYDVR0TBAUwAwEB
+/zANBgkqhkiG9w0BAQsFAAOCAQEAGbhRUjpIred4cFAFJ7bbYD9hKu/yzWPWkMRa
+ErlCKHmuYsYk+5d16JQhJaFy6MGXfLgo3KV2itl0d+OWNH0U9ULXcglTxy6+njo5
+CFqdUBPwN1jxhzo9yteDMKF4+AHIxbvCAJa17qcwUKR5MKNvv09C6pvQDJLzid7y
+E2dkgSuggik3oa0427KvctFf8uhOV94RvEDyqvT5+pgNYZ2Yfga9pD/jjpoHEUlo
+88IGU8/wJCx3Ds2yc8+oBg/ynxG8f/HmCC1ET6EHHoe2jlo8FpU/SgGtghS1YL30
+IWxNsPrUP+XsZpBJy/mvOhE5QXo6Y35zDqqj8tI7AGmAWu22jg==
+-----END CERTIFICATE-----""")
 
 
 class Product(NamedTuple):
@@ -49,17 +75,17 @@ class Product(NamedTuple):
 
 # one table for every product; the key is the product string the device reports over zenSDK, mDNS or MQTT
 PRODUCTS: dict[str, Product] = {
-    "solarflow2400ac": Product(ZendureSolarFlow, "SF2400", 2400, -2400, ("bc8b7f",)),
-    "solarflow2400ac+": Product(ZendureSolarFlow, "SF2400", 2400, -2400, ("5fg27j",)),
-    "solarflow2400pro": Product(ZendureSolarFlow, "SF2400", 2400, -2400, ("2qe7c9",)),
-    "solarflow1600ac+": Product(ZendureSolarFlow, "SF1600", 1600, -1600, ("65174u",)),
+    "solarflow2400ac": Product(ZendureSolarFlow, "SF2400AC", 2400, -2400, ("bc8b7f",)),
+    "solarflow2400ac+": Product(ZendureSolarFlow, "SF2400AC+", 2400, -2400, ("5fg27j",)),
+    "solarflow2400pro": Product(ZendureSolarFlow, "SF2400Pro", 2400, -2400, ("2qe7c9",)),
+    "solarflow1600ac+": Product(ZendureSolarFlow, "SF1600AC+", 1600, -1600, ("65174u",)),
     "solarflow800": Product(ZendureSolarFlow, "SF800", 800, -1000, ("a4ss5p", "b1nhmc", "n8sky9")),
-    "solarflow800pro": Product(ZendureSolarFlow, "SF800", 800, -1000, ("r3mn8u",)),
-    "solarflow800pro2": Product(ZendureSolarFlow, "SF800", 800, -1000, ("nvyeqm",)),
-    "solarflow800plus": Product(ZendureSolarFlow, "SF800", 800, -800, ("8n77v3",)),
-    "solarflow4000mixac+": Product(ZendureSolarFlow, "SF4000", 3600, -3600, ("gvvy0c",)),
-    "solarflow4000mixpro": Product(ZendureSolarFlow, "SF4000", 3600, -3600, ("k50hwq",)),
-    "solarflow3000mixac+": Product(ZendureSolarFlow, "SF3000", 3000, -3000, ("g0wyvd",)),
+    "solarflow800pro": Product(ZendureSolarFlow, "SF800Pro", 800, -1000, ("r3mn8u",)),
+    "solarflow800pro2": Product(ZendureSolarFlow, "SF800Pro2", 800, -1000, ("nvyeqm",)),
+    "solarflow800plus": Product(ZendureSolarFlow, "SF800Plus", 800, -800, ("8n77v3",)),
+    "solarflow4000mixac+": Product(ZendureSolarFlow, "SF4000MixAC+", 3600, -3600, ("gvvy0c",)),
+    "solarflow4000mixpro": Product(ZendureSolarFlow, "SF4000MixPro", 3600, -3600, ("k50hwq",)),
+    "solarflow3000mixac+": Product(ZendureSolarFlow, "SF3000MixAC+", 3000, -3000, ("g0wyvd",)),
     "hyper2000": Product(ZendureHyper, "Hyper2000", 1200, -1200, ("gda3tb", "b3dxda", "ja72u0")),
     "solarflowpro": Product(ZendureHyper, "Hyper2000", 1200, -1200),  # what a Hyper 2000 calls itself on the broker
     "hub1200": Product(ZendureHub, "Hub1200", 1200, 0, ("73bktv",)),
@@ -91,15 +117,13 @@ class ZendureDriver(Driver):
     CONFIG = [
         ConfigField("id", {"text": {}}, cast=str, is_key=True, readonly=True),
         ConfigField("broker_host", {"text": {}}, cast=str, required=False, readonly=True),  # where the devices are sent, shown; connect sets it
+        ConfigField("apptoken", {"text": {"type": "password"}}, cast=str, required=False),
         # another broker instead of the own one, and the raw log: expert settings
         ConfigField("mqtt_host", {"text": {}}, cast=str, required=False, expert=True, section_key="expert"),
         ConfigField("mqtt_port", {"number": {"min": 1, "max": 65535, "mode": "box"}}, cast=int, required=False, expert=True, section_key="expert"),
         ConfigField("mqtt_user", {"text": {}}, cast=str, required=False, expert=True, section_key="expert"),
         ConfigField("mqtt_psw", {"text": {"type": "password"}}, cast=str, required=False, expert=True, section_key="expert"),
         ConfigField("mqtt_log", {"boolean": {}}, cast=bool, expert=True, section_key="expert"),
-        ConfigField("account", {"text": {}}, cast=str, required=False, section_key="account"),
-        ConfigField("account_psw", {"text": {"type": "password"}}, cast=str, required=False, section_key="account"),
-        ConfigField("account_env", {"select": {"options": ["app", "pre"]}}, cast=str, required=False, expert=True, section_key="account"),
     ]
     ADD = [  # a device that is never found: its identity by hand, the addresses it is reached on
         ConfigField("sn", {"text": {}}, cast=str),
@@ -112,23 +136,23 @@ class ZendureDriver(Driver):
         self._ips: dict[str, str] = {}  # serial or MQTT address -> ip from mDNS, for a device that is not built yet
         self._mqtt_clients: dict[ConnectionType, mqtt.Client] = {}
         self._mqtt_log = logging.getLogger(f"{DOMAIN}.mqtt")  # raw payload log; the file is opened on first use
-        self.mqtt_log = False  # write every raw MQTT payload to zenmaster_mqtt.jsonl
+        self.mqtt_log = False  # write every raw MQTT payload to the raw MQTT log
         self._ble_probed: set[str] = set()  # addresses asked over Bluetooth who they are; once per run
         self.broker = ZendureBroker(self)  # the own broker, used when no other broker is configured
-        self.catalog = FirmwareCatalog(self)
-        self._catalog_unsub: Any = None
 
+        self.apptoken: str = ""
+        self.cloud_url: str = ""
         self.mqtt_host: str = ""
         self.mqtt_port: int = 1883
         self.mqtt_user: str = ""
         self.mqtt_psw: str = ""
-        self.account = ""  # the Zendure app login, only for the firmware catalog
-        self.account_psw = ""
-        self.account_env = "app"  # app = production, pre = the test environment with the betas
-        self.local_ip = "127.0.0.1"  # HA's own LAN address: the devices reach the API and the own broker there
-        self.api_url = ""  # the API address a device gets at registration
+        self.local_ip = "127.0.0.1"  # HA's own LAN address: the devices reach the own broker there
         self.broker_host = ""  # the broker a device is sent to: the configured one, else HA itself
-        self.firmware_dir = hass.config.path(f"{DOMAIN}_firmware") if hasattr(getattr(hass, "config", None), "path") else ""
+        self.on_connect: Callable | None = None  # awaited with the driver in connect once the addresses are known, before the broker answers a registration
+        self.on_unload: Callable | None = None  # called with the driver in unload
+        self.on_message: Callable | None = None  # called with the driver after the shared handling of a message of a known device
+        self.on_register: Callable | None = None  # called with the driver after the register reply on the local connection
+        self.register_params: dict[str, Any] = {}  # extra params that ride along in the register reply
 
     async def _lan_address(self) -> tuple[str, int]:
         # HA's address and HTTP port as HA knows them; before http is up, the source address of the host
@@ -146,26 +170,55 @@ class ZendureDriver(Driver):
         # disconnect first
         await self.unload()
 
-        # the addresses the devices get: the API at registration, the broker in the platform config and at pairing
-        self.local_ip, port = await self._lan_address()
-        self.api_url = f"http://{self.local_ip}:{port}{API_PATH}"
+        # the addresses the devices get: the broker in the platform config and at pairing
+        self.local_ip = (await self._lan_address())[0]
         self.broker_host = self.mqtt_host or self.local_ip
 
-        # the API view is registered once per HA run; it finds the driver of the running coordinator itself
-        if (data := getattr(self.hass, "data", None)) is not None and hasattr(self.hass, "http") and not data.get(f"{DOMAIN}_zendure_api"):
-            data[f"{DOMAIN}_zendure_api"] = True
-            self.hass.http.register_view(ZendureApiView(self.hass))
+        # what the extras prepare is in place before the first registration is answered
+        if self.on_connect is not None:
+            await self.on_connect(self)
 
-        # a configured broker is used as before; without one, ZenMaster is the broker on its own LAN address
+        # a configured broker is used as before; without one, the integration is the broker on its own LAN address
         if self.mqtt_host != "":
             self._add_mqtt_client(ConnectionType.LOCAL, self.mqtt_host, self.mqtt_port, self.mqtt_user, self.mqtt_psw)
         else:
             await self.broker.start(self.local_ip)
 
-        # the firmware catalog of the account: once now, then weekly
-        if self.account and self.account_psw:
-            self.hass.async_create_task(self._firmware_check())
-            self._catalog_unsub = async_track_time_interval(self.hass, lambda _now: self.hass.async_create_task(self._firmware_check()), timedelta(days=7))
+        if not self.apptoken:
+            return
+        try:
+            base64_url = base64.b64decode(self.apptoken).decode("utf-8")
+            api_url, app_key = base64_url.rsplit(".", 1)
+            timestamp = int(time.time())
+            nonce = str(random.randint(10000, 99999))
+            sign_params = {"appKey": app_key, "timestamp": timestamp, "nonce": nonce}
+            body_str = "".join(f"{k}{v}" for k, v in sorted(sign_params.items()))
+            sign = hashlib.sha1(f"{SF_HAKEY}{body_str}{SF_HAKEY}".encode()).hexdigest().upper()
+
+            headers = {"Content-Type": "application/json", "timestamp": str(timestamp), "nonce": nonce, "clientid": "zenHa", "sign": sign}
+            session = async_get_clientsession(self.hass)  # HA's shared session, never closed here
+            async with session.post(f"{api_url}/api/ha/deviceList", json={"appKey": app_key}, headers=headers, timeout=ClientTimeout(total=10)) as resp:
+                data = await resp.json()
+
+            code = data.get("code")
+            if code != 200 or not data.get("success"):
+                _LOGGER.warning("Cloud: apikey %s... rejected, code=%s msg=%s", self.apptoken[:10], code, data.get("msg", ""))
+                return
+            result = data["data"]
+            device_list = result.get("deviceList", []) or []
+            _LOGGER.info("Cloud: apikey %s... -> %d device(s), code=%s", self.apptoken[:10], len(device_list), code)
+            for dev in device_list:
+                if dev_id := dev.get("deviceKey", ""):
+                    self.discover(dev.get("snNumber", ""), dev.get("product", ""), dev_id, dev.get("productKey", ""), dev.get("ip", "") or "")
+
+            # setup MQTT
+            mqtt_cfg = result.get("mqtt", {})
+            if mqtt_cfg and mqtt_cfg.get("url"):
+                # the API hands out the plain port; the same broker speaks TLS on CLOUD_PORT
+                self.cloud_url = mqtt_cfg["url"].split(":")[0]
+                self._add_mqtt_client(ConnectionType.CLOUD, self.cloud_url, CLOUD_PORT, mqtt_cfg.get("username", ""), mqtt_cfg.get("password", ""), mqtt_cfg.get("clientId"))
+        except Exception as err:
+            _LOGGER.warning("Cloud API failed for key %s... (%s)", self.apptoken[:10], err)
 
     async def unload(self) -> None:
         """Disconnect all MQTT clients."""
@@ -177,12 +230,11 @@ class ZendureDriver(Driver):
             await asyncio.get_running_loop().run_in_executor(None, client.loop_stop)
         self._mqtt_clients.clear()
         self.broker.close()
-        if self._catalog_unsub is not None:
-            self._catalog_unsub()
-            self._catalog_unsub = None
         ZendureBattery._registry.clear()  # class-level registry must not hand out stale instances after a reload
+        if self.on_unload is not None:
+            self.on_unload(self)
 
-    def discover(self, sn: str, product: str, device_id: str = "", prodkey: str = "", ip: str = "", blemac: str = "") -> None:
+    def discover(self, sn: str, product: str, device_id: str = "", prodkey: str = "", ip: str = "", blemac: str = "", allow_control: bool = True) -> None:
         # a device the cloud, the broker, mDNS or Bluetooth told us about; the coordinator turns it into a subentry, which comes back through init_device
         # without a serial there is nothing to identify: a meter reader reports the meter it reads, not itself
         if self.on_discovered is None or not sn or sn in self.devices:
@@ -193,7 +245,8 @@ class ZendureDriver(Driver):
             return
         _LOGGER.info("Found Zendure device: %s (%s)", sn, product)
         ip = ip or self._ips.pop(sn, "") or self._ips.pop(device_id, "")  # an address mDNS saw before the cloud or the broker named the device
-        self.on_discovered({"sn": sn, "product": product, "device_id": device_id, "prodkey": prodkey, "ip": ip, "blemac": blemac, "family": row.family})
+        # a newcomer on the own broker only reports until the user lets the fleet steer it
+        self.on_discovered({"sn": sn, "product": product, "device_id": device_id, "prodkey": prodkey, "ip": ip, "blemac": blemac, **({} if allow_control else {"allow_control": False}), "family": row.family})
 
     @classmethod
     def product_row(cls, data: dict[str, Any]) -> Product | None:
@@ -327,6 +380,9 @@ class ZendureDriver(Driver):
             client.on_disconnect = self._on_mqtt_disconnect
             client.on_message = self._on_mqtt_message
             client.username_pw_set(username, password)
+            # the cloud broker only over TLS
+            if conn == ConnectionType.CLOUD:
+                client.tls_set_context(CLOUD_TLS)
             client.connect_async(host, port)
             client.loop_start()
             self._mqtt_clients[conn] = client
@@ -336,11 +392,14 @@ class ZendureDriver(Driver):
 
     def _on_mqtt_connect(self, client: Any, userdata: Any, _flags: Any, rc: Any, _props: Any) -> None:
         _LOGGER.info("MQTT [%s] connected, rc=%s", userdata, rc)
-        client.subscribe("/#")  # local broker: everything, discovery needs it
+        if userdata == ConnectionType.LOCAL:
+            client.subscribe("/#")  # local broker: everything, discovery needs it
         for d in list(self.devices.values()):
             # without an MQTT address there is no topic to talk to; that device is steered over zenSDK
             if not d.device_key:
                 continue
+            if userdata != ConnectionType.LOCAL:
+                client.subscribe(f"/+/{d.device_key}/#")  # the prodkey in the report topic is not always the one the API handed us
             # kick off the reporting, the same read BLE sends right after connecting
             client.publish(f"iot/{d.prodkey}/{d.device_key}/properties/read", json.dumps({"properties": ["getAll"]}))
 
@@ -367,7 +426,7 @@ class ZendureDriver(Driver):
             _LOGGER.warning("MQTT message %s: %s", msg.topic, ex)
 
     def log_raw(self, topic: str, payload: str) -> None:
-        # one raw payload in zenmaster_mqtt.jsonl; called off the event loop (paho thread or executor), so the file never blocks it
+        # one raw payload in the raw MQTT log; called off the event loop (paho thread or executor), so the file never blocks it
         if not self._mqtt_log.handlers:
             handler = RotatingFileHandler(self.hass.config.path(f"{DOMAIN}_mqtt.jsonl"), maxBytes=20_000_000, backupCount=3)
             handler.setFormatter(logging.Formatter("%(message)s"))
@@ -379,7 +438,7 @@ class ZendureDriver(Driver):
     def _on_device_message(self, client: Any, userdata: Any, msg_topic: str, prodkey: str, deviceid: str, topic: str, payload: dict) -> None:
         """A broker message on the event loop: the device it belongs to handles it, an unknown one is discovered."""
         try:
-            # a registration is answered for every device, also one not known yet: the API address rides along
+            # a registration is answered for every device, also one not known yet
             if topic == "register":
                 self._register_reply(client, userdata, msg_topic, payload)
                 payload = {"deviceSn": (payload.get("params") or {}).get("deviceSn")}  # its serial, for the discovery below
@@ -390,6 +449,10 @@ class ZendureDriver(Driver):
                 d.mqtt = client
                 if d.connection != ConnectionType.ZENSDK:
                     d.connection = userdata
+                # a device without an address is bound to the one it connected from on the own broker
+                if isinstance(client, Connection) and not d.ip:
+                    d.ip = client.ip
+                    d.config_changed()
 
                 match topic:
                     case "properties/report":
@@ -402,15 +465,6 @@ class ZendureDriver(Driver):
 
                     case "firmware/report":
                         d.firmware_report(payload)
-                        self._firmware_show(d)
-
-                    case "firmware/download/progress" | "firmware/upgrade/progress":
-                        # the download and then the install, each 0 to 100; a failure or the end clears the pending update
-                        busy = bool(payload.get("success", True)) and not payload.get("complete")
-                        if not busy:
-                            _LOGGER.info("Zendure firmware %s on %s: %s", topic, d.name, {k: payload.get(k) for k in ("module", "success", "complete", "errorReason")})
-                            d.ota = None
-                        self._firmware_show(d, payload.get("progress") if busy else None, busy)
 
                     case "function/invoke/reply":
                         if isinstance(d, ZendureSolarFlow) and payload.get("messageId") == d._msg_id:
@@ -421,13 +475,15 @@ class ZendureDriver(Driver):
                         z = datetime.now().astimezone().strftime("%z")
                         reply = json.dumps({"zoneOffset": f"{z[:3]}:{z[3:]}", "timestamp": int(time.time()), "userId": USER_ID, "messageId": payload.get("messageId", "none")})
                         client.publish(f"iot{msg_topic}/reply", reply)
-                        # a device asks the time at every connect and after each restart: the log upload to the cloud goes off again
-                        client.publish(f"iot/{prodkey}/{deviceid}/dev/debug", json.dumps({"enable_log": False}))
+                # the extras handle more topics of the device
+                if self.on_message is not None:
+                    self.on_message(self, d, client, prodkey, deviceid, topic, payload)
             else:
                 if sn := payload.get("log", {}).get("sn") or payload.get("slaveSN") or payload.get("properties", {}).get("slaveSn") or payload.get("deviceSn"):
                     if (known := self.devices.get(sn)) is None:
-                        self.discover(sn, str(payload.get("product", "")), deviceid, prodkey)
-                    elif known.device_key != deviceid:
+                        self.discover(sn, str(payload.get("product", "")), deviceid, prodkey, allow_control=not getattr(client, "newcomer", False))
+                    # a newcomer never takes over the MQTT address of a device the fleet knows
+                    elif known.device_key != deviceid and not getattr(client, "newcomer", False):
                         # the topic carries the MQTT address; a device that came from mDNS learns it here
                         known.device_key = deviceid
                         known.prodkey = prodkey
@@ -435,40 +491,14 @@ class ZendureDriver(Driver):
         except Exception as ex:
             _LOGGER.warning("MQTT message %s: %s", msg_topic, ex)
 
-    async def _firmware_check(self) -> None:
-        try:
-            await self.catalog.refresh()
-        except Exception as err:
-            _LOGGER.warning("Zendure firmware catalog: %s", err)
-            return
-        for d in self.devices.values():
-            self._firmware_show(d)
-
-    def _firmware_show(self, d: Any, progress: int | None = None, busy: bool = False) -> None:
-        # a device the account lists gets an update entity: zenSDK running versus zenSDK on offer
-        if not hasattr(d, "mqtt_publish") or (entry := self.catalog.entries.get(d.sn)) is None:
-            return
-        if getattr(d, "firmware", None) is None:
-            d.firmware = HaUpdate(d, "firmware", self._firmware_install)
-        d.firmware.show(*versions(entry, d.esp_version), progress, busy)
-
-    async def _firmware_install(self, entity: HaUpdate) -> None:
-        # the files to the HA storage, the list to the local API, then the device is told to fetch it
-        d = entity.device
-        if (entry := self.catalog.entries.get(d.sn)) is None or d.mqtt is None:
-            raise HomeAssistantError(f"{d.name}: no firmware on offer, or not on the broker")
-        await self.catalog.fetch(entry)
-        d.ota = manifest(entry, self.api_url)
-        d.mqtt_publish("firmware/download", {})
-        self._firmware_show(d, None, True)
-
     def _register_reply(self, client: Any, userdata: Any, msg_topic: str, payload: dict) -> None:
-        # zenSDK 3 rejects a reply without params; both versions store the API address from it and leave the cloud API
+        # zenSDK 3 rejects a reply without params; extra params ride along in them
         _LOGGER.info("Register on %s", msg_topic)
         if userdata != ConnectionType.LOCAL:
             return
         token = (payload.get("params") or {}).get("token")
-        reply = {"token": token, "result": 0, "params": {"result": 0, "token": token, "apiUrl": self.api_url, "userId": USER_ID}}
+        reply = {"token": token, "result": 0, "params": {"result": 0, "token": token, **self.register_params, "userId": USER_ID}}
         client.publish(f"iot{msg_topic}/replay", json.dumps(reply))  # no retain: a retained replay reboot-loops the device
-        # register re-enables the aliyun log upload (decompile FUN_420169f4(1)); switch it off again. zenSDK 3 reboots ~2 s later and time-sync covers it, zenSDK 2 does not reboot and needs this
-        client.publish(f"iot{msg_topic.rsplit('/', 1)[0]}/dev/debug", json.dumps({"enable_log": False}))
+        # the extras publish to the same device after the reply
+        if self.on_register is not None:
+            self.on_register(self, client, msg_topic)

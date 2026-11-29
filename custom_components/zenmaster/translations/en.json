@@ -744,6 +744,10 @@
       "broker_host": {
         "name": "Broker",
         "description": "Where the devices report: Home Assistant itself, or the broker under Expert"
+      },
+      "apptoken": {
+        "name": "Home Assistant token",
+        "description": "From the Zendure app: Settings, Developer."
       }
     },
     "section": {
