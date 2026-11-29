@@ -157,7 +157,15 @@ class DynamicPrice(SolverEntry):
     async def authorise(self, hass, otp: str) -> None:
         # A code typed into the price card, submitted with that save. It is exchanged straight away and
         # never stored; what is stored is the token. Asking for a code is the button, not this.
-        provider = self._provider
+        # need to select actual selected provider, stored provider in self._provider may not need a PW
+        providers = {
+            c.__name__.removesuffix("Provider").casefold(): c
+            for c in Provider.__subclasses__()
+        }
+
+        name = self.provider.removesuffix("Provider").casefold()
+
+        provider = providers.get(name, providers["energycharts"])()
         if not otp or not hasattr(provider, "submit_otp"):
             return
         try:
