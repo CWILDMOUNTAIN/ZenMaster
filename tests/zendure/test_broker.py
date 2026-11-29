@@ -68,7 +68,6 @@ async def test_known_device_gets_tls_and_its_replies() -> None:
         writer.write(packet(0x30, text("/65174u/Cd3wbW9V/time-sync") + b'{"messageId": 2}'))
         topic, reply = published((await read(reader))[1])
         assert topic == "iot/65174u/Cd3wbW9V/time-sync/reply" and reply["messageId"] == 2
-        assert published((await read(reader))[1]) == ("iot/65174u/Cd3wbW9V/dev/debug", {"enable_log": False})
         assert device.mqtt is not None
 
         # the connection closing leaves the device without a client

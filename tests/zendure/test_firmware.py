@@ -41,7 +41,7 @@ async def test_install_and_progress() -> None:
     try:
         # the firmware report brings the running version and the entity
         driver._on_device_message(client, ConnectionType.LOCAL, "/65174u/Cd3wbW9V/firmware/report", "65174u", "Cd3wbW9V", "firmware/report", {"modules": [{"module": "ESP32", "version": 12306}]})
-        entity = device.firmware
+        entity = device.entities["firmware"]
         assert (entity._attr_installed_version, entity._attr_latest_version) == ("3.0.18", "3.0.21")
 
         # install: the files fetched, the list at the API, the device told
@@ -55,6 +55,6 @@ async def test_install_and_progress() -> None:
         driver._on_device_message(client, ConnectionType.LOCAL, "/65174u/Cd3wbW9V/firmware/download/progress", "65174u", "Cd3wbW9V", "firmware/download/progress", {"progress": 40, "success": True})
         assert entity._attr_update_percentage == 40
         driver._on_device_message(client, ConnectionType.LOCAL, "/65174u/Cd3wbW9V/firmware/upgrade/progress", "65174u", "Cd3wbW9V", "firmware/upgrade/progress", {"progress": 100, "success": True, "complete": 1})
-        assert not entity._attr_in_progress and device.ota is None
+        assert not entity._attr_in_progress and device.sn not in driver.ota
     finally:
         device.unload()

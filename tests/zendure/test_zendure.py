@@ -13,7 +13,8 @@ from custom_components.zenmaster.sensor import HaSensor
 from custom_components.zenmaster.zendure.device import Command, ConnectionType
 from custom_components.zenmaster.zendure.solarflow import ZendureHyper, ZendureSolarFlow, _limits
 from custom_components.zenmaster.zendure.driver import ZendureDriver
-from custom_components.zenmaster.distribution import Distribution, DistributionMode
+from custom_components.zenmaster.distribution import Distribution
+from custom_components.zenmaster.const import DistributionMode
 
 for cls in (HaSensor, HaNumber, HaBinarySensor):
     cls.add = staticmethod(lambda *a, **k: None)  # no HA platform in tests

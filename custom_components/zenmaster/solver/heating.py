@@ -24,13 +24,9 @@ _KNEE, _KNEE_COP = 0.6, 0.64  # above this many kW each extra kW gives this shar
 _DEFROST = ((-3, 0.052), (0, 0.064), (3, 0.055), (6, 0.045), (9, 0.048), (99, 0.046))  # share of the heat the defrosts cost, per upper limit of the outdoor band (MHI season 2025-26, 0.4 kWh per defrost)
 _MORNING, _EVENING, _NIGHT = 7, 17, 23  # the house floor: t_min_day from the morning, t_min from the evening, t_min_night from the night
 _MASS_HOURS = 2.0  # the air hands its heat to the building mass in about this many hours (the cooldowns of the MHI house)
-_MIN_KW, _MIN_COLD, _COLD = 0.6, 0.9, 4.5  # the MHI runs from 0.6 kW, and from 0.9 kW under 4.5 C outdoor (season 2025-26)
+_MIN_KW = 0.6  # the MHI runs from 0.6 kW (season 2025-26)
 _MIN_RUN = 2  # a run shorter than half an hour loses most of it to the start
-
-
-def _min_kw(outdoor: float) -> float:
-    # the lowest power the heat pump holds: it raises its minimum compressor speed in the cold
-    return _MIN_COLD if outdoor < _COLD else _MIN_KW
+_SMOOTH = 0.25  # the mean of three quarters moves a quarter at most this share off its own plan
 
 
 def _cop(outdoor: float, indoor: float) -> float:
@@ -124,7 +120,6 @@ class Heating(SolverEntry, ConsumerDevice):
             lp.row_quarter({self.temp: 1.0, self.over: -1.0}, hi=lambda t: self.t_max, label=("comfort_ceiling", self.id, 1.0, "EUR/C"))
 
         self._cops = [3.0] * lp.horizon  # absolute COP per quarter for the heat balance, sized to the solve window
-        self._mins = [_MIN_KW] * lp.horizon  # the minimum power per quarter, from the outdoor forecast; only _runs uses it
         # a house is two heat balances per quarter, all in kW heat: Ci*dTi = COP*P + Him*(Tm - Ti) + g*sun + Q_int - (UA + w*wind)*(Ti - T_out), Cm*dTm = Him*(Ti - Tm)
         if soft:  # air heated by the heat pump, building mass warmed by the air; the comfort rows bound the air
             self.mass = lp.column(dest=lp.data(f"{self.id}_mass", "C", name=self.name))
@@ -166,7 +161,6 @@ class Heating(SolverEntry, ConsumerDevice):
             self._tmin = [floors[datetime.fromtimestamp(now.timestamp() + 900 * t, now.tzinfo).hour] for t in range(lp.horizon)]
             # the COP of each quarter follows the outdoor forecast
             self._cops = [_cop(self._outdoor.data[12 + t], self._tmin[t]) for t in range(lp.horizon)]  # the room at the floor of that quarter
-            self._mins = [_min_kw(self._outdoor.data[12 + t]) for t in range(lp.horizon)]
             self._rebuild_model()
         # Slot 0 is the temperature the sensor reports, also when that sits outside the band: clamping it into the
         # band would hide the energy still needed to get back. A store cannot jump, so the bounds move with it: the
@@ -241,6 +235,8 @@ class HeatingHeatPump(Heating):
         self.control_entity = ""  # the number or climate the plan of each quarter is written to
         self.control = "temperature"
         self._written = None  # the plan's last value on control_entity
+        self._saved, self._ran = 0.0, 0  # at the start of this quarter: the planned kW-quarters not sent yet (negative after a forced quarter) and the quarters the run lasts
+        self._next = 0.0, 0  # the same at the end of this quarter
 
     def entry_config(self, lp: LpSolver) -> None:
         super().entry_config(lp)
@@ -264,20 +260,30 @@ class HeatingHeatPump(Heating):
         self.t_min_day, self.t_min_night, self.t_max = self._target - self.day_drop, self._target - self.night_drop, self._target + self.headroom
         await super().entry_prerun(lp, now)
 
-    def _runs(self, p: np.ndarray, mins: np.ndarray) -> np.ndarray:
-        # blocks of power the MHI can make: a gap of one quarter is closed, since a restart costs more than running on
-        on = p > 0
-        on[1:-1] |= on[:-2] & on[2:]
-        # each block keeps its energy, on as many quarters from its start as hold its highest minimum; under _MIN_RUN quarters it drops out
-        out = np.zeros_like(p)
-        for block in np.split(np.arange(len(p)), np.flatnonzero(np.diff(on)) + 1):
-            if on[block[0]] and (n := min(len(block), int(p[block].sum() / mins[block].max()))) >= _MIN_RUN:
-                out[block[:n]] = p[block].sum() / n
+    def _runs(self, p: np.ndarray) -> np.ndarray:
+        # what the MHI can make of the plan: a quarter from _MIN_KW goes as planned, a smaller one is saved up until it makes _MIN_KW
+        out, saved, ran = np.zeros_like(p), self._saved, self._ran
+        for t, kw in enumerate(p):
+            # a run in its first _MIN_RUN quarters goes on at _MIN_KW, also when that leaves the savings short
+            if kw < _MIN_KW and ((saved := saved + kw) >= _MIN_KW or 0 < ran < _MIN_RUN):
+                out[t], saved = _MIN_KW, saved - _MIN_KW
+            elif kw >= _MIN_KW:
+                out[t] = kw
+            ran = ran + 1 if out[t] else 0
         return out
 
     def entry_postrun(self, lp: LpSolver) -> None:
         p = self.power.dest.data
-        p[12:12 + lp.horizon] = self._runs(p[12:12 + lp.horizon], np.array(self._mins))
+        # a new quarter starts where the previous one ended; a second run in the same quarter starts where the first did
+        if lp.settle < 12:
+            self._saved, self._ran = self._next
+        # every quarter the mean of itself and the two after it, at most _SMOOTH off its own plan: a quarter that is a little cheaper does not make the heat pump jump
+        plan = p[12:12 + lp.horizon]
+        p[12:12 + lp.horizon] = np.clip(np.convolve(np.pad(plan, (0, 2), "edge"), np.full(3, 1 / 3), "valid"), (1 - _SMOOTH) * plan, (1 + _SMOOTH) * plan)
+        planned = float(p[12])
+        p[12:12 + lp.horizon] = self._runs(p[12:12 + lp.horizon])
+        # where this quarter ends: a plan under _MIN_KW is saved and what was sent taken off, and the run lasts a quarter longer or stops
+        self._next = self._saved + (planned - float(p[12]) if planned < _MIN_KW else 0.0), self._ran + 1 if p[12] else 0
         # this quarter's plan in the type the entity takes, on its step and inside its range; written every quarter, a device falls back to its own curve without it
         if self.control_entity and lp.hass is not None and (state := lp.hass.states.get(self.control_entity)) is not None:
             a, kw, floor = state.attributes, float(self.power.dest.data[12]), self._tmin[0]

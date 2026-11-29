@@ -1,4 +1,4 @@
-"""Base entity and device classes for the ZenMaster integration."""
+"""Base entity and device classes for the integration."""
 
 from __future__ import annotations
 
@@ -43,6 +43,22 @@ def via_device(hass: HomeAssistant, identifier: str) -> dict[str, Any]:
     return {"via_device_id": p.id} if (p := device_by_identifier(hass, identifier)) is not None else {}
 
 
+def migrate_unique_ids(hass: HomeAssistant, entry_id: str) -> None:
+    # the unique_id of every entity moves from the device name to the device identity: {device_id}_{translation_key}; the entity_id stays
+    registry = er.async_get(hass)
+    for device in dr.async_entries_for_config_entry(dr.async_get(hass), entry_id):
+        if (device_id := next((i for d, i in device.identifiers if d == DOMAIN), None)) is None:
+            continue
+        for e in er.async_entries_for_device(registry, device.id, include_disabled_entities=True):
+            if e.platform != DOMAIN or not e.translation_key or e.unique_id == (unique_id := f"{device_id}_{e.translation_key}"):
+                continue
+            # a refused update (the new id already taken) leaves this entity as it was, the rest still moves
+            try:
+                registry.async_update_entity(e.entity_id, new_unique_id=unique_id)
+            except ValueError as err:
+                _LOGGER.warning("unique_id %s not moved to %s: %s", e.unique_id, unique_id, err)
+
+
 def unique_name(family: str, sn: str, taken: set[str]) -> str:
     # the shortest serial tail (from 2 characters) that is free in the fleet; a newcomer never renames an existing device
     return next((f"{family}_{sn[-i:]}" for i in range(2, len(sn) + 1) if f"{family}_{sn[-i:]}" not in taken), f"{family}_{sn}")
@@ -61,9 +77,9 @@ class HaEntity(Entity):
         device.entities[self.vendor_id] = self
         self.attr = key  # resolved lazily in set_attr: the device fields are created after entity_create()
         self.device = device
-        # both ids follow the device name, which is computed once at creation and never changes afterwards
-        self._attr_unique_id = snakecase(f"{device.name}_{key}")
-        self.internal_integration_suggested_object_id = self._attr_unique_id
+        # the unique_id follows the device identity (the serial), the entity_id the name, which is computed once at creation
+        self._attr_unique_id = f"{device.device_id}_{snakecase(key)}"
+        self.internal_integration_suggested_object_id = snakecase(f"{device.name}_{key}")
         self._attr_translation_key = snakecase(key)
 
     @property
@@ -121,7 +137,7 @@ class EntityDevice:
         self.on_config_changed: Callable | None = None  # the coordinator: persist subentry_data() after the device learned something its subentry keeps
         self.entity_create()
         if (device := device_by_identifier(self.hass, self.device_id)) is not None:
-            names = {snakecase(f"{self.name}_{name}"): key for key, (_, name, _) in self.SENSORS.items()}
+            names = {f"{self.device_id}_{snakecase(name)}": key for key, (_, name, _) in self.SENSORS.items()}
             for entry in er.async_entries_for_device(er.async_get(self.hass), device.id, include_disabled_entities=True):
                 if (key := names.get(entry.unique_id)) and key not in self.entities:
                     cls, name, kwargs = self.SENSORS[key]
@@ -152,14 +168,14 @@ class EntityDevice:
     def device_load(self, store: dict[str, Any]) -> None:
         """Apply the persisted section; the payload is already in memory, so this is sync."""
         for entity in self._restore:
-            if (value := store.get(entity._attr_unique_id)) is not None:
+            if (value := store.get(entity.internal_integration_suggested_object_id)) is not None:
                 entity.update_value(value, restore=True)
 
     def device_save(self, store: dict[str, Any]) -> None:
         """Persist restorable entity states to Store; subclasses pass their own attributes via extra."""
         for entity in self._restore:
             if (s := entity.state) is not None:
-                store[entity._attr_unique_id] = s
+                store[entity.internal_integration_suggested_object_id] = s
 
     def entity_update(self, key: str, value: Any) -> bool | None:
         """Route incoming data to the correct entity; None when there is no entity for the key."""

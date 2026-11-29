@@ -28,7 +28,7 @@ from .battery import ZendureBattery
 from .device import Command, ConnectionType, ZendureDevice, centi_convert, temp_convert
 
 if TYPE_CHECKING:
-    from ..distribution import DistributionMode
+    from ..const import DistributionMode
     from .driver import ZendureDriver
 
 
@@ -161,7 +161,7 @@ class ZendureSolarFlow(ZendureDevice, DistributionDevice):
         HaNumber(self, "output_limit", "outputLimit", uom="W", minimum=0, maximum=800, mode=NumberMode.SLIDER)
         HaNumber(self, "input_limit", "inputLimit", uom="W", minimum=0, maximum=800, mode=NumberMode.SLIDER)
         HaNumber(self, "charge_max_power", uom="W", minimum=0, maximum=800, mode=NumberMode.SLIDER, restore=True)
-        HaNumber(self, "individual", uom="W", minimum=-10000, maximum=10000, on_changed=lambda _entity, _value: None)  # the setpoint of the individual mode, EM's own: nothing goes to the device; power() holds it to the rated power
+        HaNumber(self, "individual", uom="W", minimum=-10000, maximum=10000, on_changed=lambda _entity, _value: None)  # the setpoint of the individual mode, the integration's own: nothing goes to the device; power() holds it to the rated power
 
         HaSensor(self, "home_input", "gridInputPower", uom="W", device_class="power", state_class="measurement", aggr=True)
         HaSensor(self, "home_output", "outputHomePower", uom="W", device_class="power", state_class="measurement", aggr=True)
@@ -201,7 +201,7 @@ class ZendureSolarFlow(ZendureDevice, DistributionDevice):
 
     def entity_write(self, entity, value):
         command = {"properties": {entity.vendor_id: value}}
-        if self.connection == ConnectionType.LOCAL:
+        if self.connection in [ConnectionType.CLOUD, ConnectionType.LOCAL]:
             self.mqtt_publish("properties/write", command)
         elif self.connection != ConnectionType.OFFLINE:
             self.device_queue.put_nowait((Command.WRITE, command))
@@ -231,7 +231,7 @@ class ZendureSolarFlow(ZendureDevice, DistributionDevice):
 
         if not self.new_setpoint(watts):
             return self.power_actual
-        if self.connection == ConnectionType.LOCAL:
+        if self.connection in [ConnectionType.CLOUD, ConnectionType.LOCAL]:
             self.mqtt_power(watts)
         elif self.connection != ConnectionType.OFFLINE:
             self.device_queue.put_nowait((Command.POWER, _limits(watts)))
@@ -242,7 +242,7 @@ class ZendureSolarFlow(ZendureDevice, DistributionDevice):
 
     def power_off(self) -> None:
         # hems overrules the settings while its flag is up: 0 W first, then the flag down on its own write
-        if self.connection == ConnectionType.LOCAL:
+        if self.connection in [ConnectionType.CLOUD, ConnectionType.LOCAL]:
             self.mqtt_power_off()
         elif self.connection != ConnectionType.OFFLINE:
             self.device_queue.put_nowait((Command.POWER, _limits(0)))
@@ -322,7 +322,7 @@ class ZendureSolarFlow(ZendureDevice, DistributionDevice):
                     cmd, value = Command.TIMEOUT, None
 
                 # first the state, every round, whatever the command was: the broker reports in bursts, zenSDK and BLE stream, so they get a short leash
-                if self._msg_update + (OFFLINE_TIMEOUT if self.connection == ConnectionType.LOCAL else STREAM_TIMEOUT) < time.time():
+                if self._msg_update + (OFFLINE_TIMEOUT if self.connection in (ConnectionType.CLOUD, ConnectionType.LOCAL) else STREAM_TIMEOUT) < time.time():
                     self.connection = ConnectionType.OFFLINE
                     self.power_actual = 0
                     self.set_state(DeviceState.OFFLINE)
@@ -398,7 +398,7 @@ class ZendureSolarFlow(ZendureDevice, DistributionDevice):
                 self.connection = ConnectionType.OFFLINE
 
     async def _to_own_broker(self, session: Any) -> None:
-        # ZenMaster runs the broker and this zenSDK 3 device is reachable over HTTP but not on it: point it here. Mqtt.SetConfig reboots the device, so once per run
+        # the integration runs the broker and this zenSDK 3 device is reachable over HTTP but not on it: point it here. Mqtt.SetConfig reboots the device, so once per run
         if self._own_broker_set or self.mqtt is not None or self.esp_version < 0x3000 or self.driver is None or self.driver.broker.server is None:
             return
         self._own_broker_set = True

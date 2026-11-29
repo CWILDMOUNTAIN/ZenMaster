@@ -1,7 +1,7 @@
 """Constants for the ZenMaster integration."""
 
 from datetime import datetime, timezone
-from enum import IntEnum, StrEnum
+from enum import Enum, IntEnum, StrEnum
 from math import sqrt
 from typing import Any
 
@@ -25,6 +25,19 @@ class Phase(IntEnum):
 
 
 PhaseModi = {None: "unknown", Phase.all: "all", Phase.l1: "l1", Phase.l2: "l2", Phase.l3: "l3"}  # the select options: the key is the semantic value, the label its name
+
+
+class DistributionMode(Enum):
+    OFF = 0
+    MANUAL = 1
+    SMART = 2
+    SMART_DISCHARGING = 3
+    SMART_CHARGING = 4
+    STORE_SOLAR = 5
+    INDIVIDUAL = 6  # every battery its own setpoint from the plan
+
+
+DistributionModi = {m: m.name.lower() for m in DistributionMode}  # the select options keyed on the mode itself; the lowercase names are the translation keys
 
 
 def watt_factor(state: Any, phase: Phase = Phase.all) -> float:

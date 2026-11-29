@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 
 from homeassistant.components import persistent_notification
 
+from ..const import DOMAIN, PANEL_TITLE
 from .device import ConnectionType
 
 if TYPE_CHECKING:
@@ -88,7 +89,7 @@ class ZendureBroker:
         except OSError as err:
             # the port is taken, most likely by the EMQX add-on: no broker, and the user hears why
             _LOGGER.warning("Zendure broker: %s:%s not available (%s)", host, port, err)
-            persistent_notification.async_create(self.driver.hass, f"ZenMaster cannot start its Zendure broker on {host}:{port} ({err}). Another broker (EMQX?) holds the port: stop it there, or enter that broker in the Zendure settings.", "ZenMaster", "zenmaster_zendure_broker")
+            persistent_notification.async_create(self.driver.hass, f"{PANEL_TITLE} cannot start its Zendure broker on {host}:{port} ({err}). Another broker (EMQX?) holds the port: stop it there, or enter that broker in the Zendure settings.", PANEL_TITLE, f"{DOMAIN}_zendure_broker")
             return False
         _LOGGER.info("Zendure broker on %s:%s", host, port)
         return True

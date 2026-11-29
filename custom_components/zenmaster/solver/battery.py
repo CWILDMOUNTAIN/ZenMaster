@@ -7,8 +7,9 @@ from typing import Any
 
 import numpy as np
 
+from ..const import DistributionMode
 from ..device import DeviceState, DistributionDevice
-from ..distribution import WEAR_BIAS, Distribution, DistributionMode
+from ..distribution import WEAR_BIAS, Distribution
 from ..sensor import HaSensor
 from ..switch import HaSwitch
 from .solver import ALT_EVEN_EUR, LIMIT_EUR, LpSolver, SolverEntry

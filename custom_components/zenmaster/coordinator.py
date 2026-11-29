@@ -37,6 +37,7 @@ from .deye.driver import DeyeDriver
 from .marstek.driver import MarstekDriver
 from .sessy.driver import SessyDriver
 from .zendure.driver import ZendureDriver
+from .zendure.local_api import local
 from .const import DOMAIN, PANEL_TITLE, Phase, watt_factor
 from .entity import EntityDevice, device_by_identifier, snakecase, unique_name
 from .device import DistributionDevice
@@ -124,6 +125,7 @@ class Coordinator:
         self.drivers = {cls.id: cls(hass, self.entry_id, self.devices, self.distribution) for cls in DRIVERS}
         for driver in self.drivers.values():
             driver.on_discovered = partial(self.discovered, kind=driver.id)
+        local(self.drivers["zendure"])  # ZenMaster's local extras on the Zendure driver
         self._browser: AsyncServiceBrowser | None = None  # mDNS for every driver's service types
         self.battery = DistributionEntry(self.distribution)  # the fleet in the LP; owns the plan-driven mode and the savings
         self.prices = DynamicPrice()

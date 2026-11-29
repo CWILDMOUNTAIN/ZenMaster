@@ -744,6 +744,10 @@
       "broker_host": {
         "name": "Broker",
         "description": "Où les appareils rapportent : Home Assistant lui-même, ou le broker sous Expert"
+      },
+      "apptoken": {
+        "name": "Jeton Home Assistant",
+        "description": "Depuis l'application Zendure : Paramètres, Développeur."
       }
     },
     "section": {

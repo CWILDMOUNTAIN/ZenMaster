@@ -10,9 +10,9 @@ import pytest
 from conftest import fake_hass
 import custom_components.zenmaster.distribution as distribution_module
 from custom_components.zenmaster.binary_sensor import HaBinarySensor
-from custom_components.zenmaster.const import Phase
+from custom_components.zenmaster.const import DistributionMode, Phase
 from custom_components.zenmaster.device import DeviceState, DistributionDevice, ProfileCharge, ProfileDischarge
-from custom_components.zenmaster.distribution import Distribution, DistributionMode
+from custom_components.zenmaster.distribution import Distribution
 from custom_components.zenmaster.number import HaNumber
 from custom_components.zenmaster.select import HaSelect
 from custom_components.zenmaster.solver.battery import DistributionEntry
@@ -74,7 +74,7 @@ def run(dist: Distribution, demand: int, start: float, ticks: int) -> float:
 def test_the_restored_optimize_switch_reaches_the_flag() -> None:
     dist = make_distribution([FakeDevice("a", 50.0)])
     switch = dist.entities["optimize"]
-    dist.device_load({switch._attr_unique_id: "on"})
+    dist.device_load({switch.internal_integration_suggested_object_id: "on"})
     assert dist.optimize is True, "the switch hangs on this device, so its restored state must land on the flag entry_postrun reads"
 
 

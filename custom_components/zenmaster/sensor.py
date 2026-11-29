@@ -1,4 +1,4 @@
-"""Sensor platform for the ZenMaster integration."""
+"""Sensor platform for the integration."""
 
 from __future__ import annotations
 
