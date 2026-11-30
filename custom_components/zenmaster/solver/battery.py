@@ -26,7 +26,7 @@ POWER_SHARE = 0.95  # of its rated charge and discharge power, this much the pla
 class BatteryUnit:
     """One battery in the LP: AC in and out, its own panels into the pack or out through its inverter, and its SoC."""
 
-    def __init__(self, lp: LpSolver, device: DistributionDevice) -> None:
+    def __init__(self, lp: LpSolver, device: DistributionDevice, ac_in: float) -> None:
         self.device = device
         self.gain = 0.0  # SoC per kW in one quarter: 0.25 / the kWh of its window
         self.cap = 0.0  # kWh of its SoC window, 0 while it is offline or has no pack
@@ -39,7 +39,7 @@ class BatteryUnit:
         self.dc_in = lp.column(hi=0.0, dest=lp.data(f"{key}_solar_in", "kW", name=name))
         self.dc_out = lp.column(hi=0.0, tags=("supply",), dest=lp.data(f"{key}_solar_out", "kW", name=name))
         self.soc = lp.column(lo=0.0, hi=1.0, dest=lp.data(f"{key}_soc", "0-1", name=name))
-        self.rebuild = lp.row_delta(lambda t1, t2: self.soc[t1] - self.soc[t2] - self.gain * (AC_IN * self.charge[t2] + DC_IN * self.dc_in[t2]) + self.gain * self.discharge[t2], const=0.0, label=("soc", key, lambda: 1 / self.cap if self.cap else 0.0, "EUR/kWh"))
+        self.rebuild = lp.row_delta(lambda t1, t2: self.soc[t1] - self.soc[t2] - self.gain * (ac_in * self.charge[t2] + DC_IN * self.dc_in[t2]) + self.gain * self.discharge[t2], const=0.0, label=("soc", key, lambda: 1 / self.cap if self.cap else 0.0, "EUR/kWh"))
         # its own panels either fill the pack or leave through its inverter, which also carries the discharge
         lp.row_quarter({self.dc_in: 1.0, self.dc_out: 1.0}, hi=lambda t: self.solar[t], label=("own_solar", key, 4.0, "EUR/kWh"))
         lp.row_quarter({self.discharge: 1.0, self.dc_out: 1.0}, hi=lambda t: self.out_max, label=("inverter", key, 4.0, "EUR/kWh"))
@@ -92,6 +92,7 @@ class DistributionEntry(SolverEntry):
         self._day = ""  # the calendar day savings_midnight belongs to
         self._now = None  # clock of the running solve, set in entry_prerun
         self._due = False  # entry_postrun has a plan to hand over; entry_apply does
+        self.ac_in = AC_IN  # of what a pack takes in over AC, this much comes back out
 
         # the solver's entities on the fleet device: the master switch, the live price and the realised saving in money
         HaSwitch(distribution, "optimize", on_changed=self._set_optimize, restore=True, default=False)
@@ -124,7 +125,7 @@ class DistributionEntry(SolverEntry):
         self.grid_sell = lp.column(tags=("draw",), dest=lp.data("grid_sell", "kW"))
 
         # every battery on its own; the fleet columns are their sums, so the mode, the chart and the savings read the fleet as before
-        self._units = [BatteryUnit(lp, x) for x in self.distribution.devices]
+        self._units = [BatteryUnit(lp, x, self.ac_in) for x in self.distribution.devices]
         self._bat_charge = lp.column(dest=lp.data("bat_charge", "kW"))
         self._bat_discharge = lp.column(dest=lp.data("bat_discharge", "kW"))
         self._bat_soc = lp.data("bat_soc", "0-1")
@@ -264,7 +265,7 @@ class DistributionEntry(SolverEntry):
         if not moved:
             return {}
         price, wear, value = price / moved, wear / moved, value / moved
-        return {"price": round(price, 4), "bound": round(price / AC_IN if way == "charge" else price - wear, 4), "value": round(value, 4), "wear": round(wear, 4)}
+        return {"price": round(price, 4), "bound": round(price / self.ac_in if way == "charge" else price - wear, 4), "value": round(value, 4), "wear": round(wear, 4)}
 
     def _alternative(self, lp: LpSolver, flow: np.ndarray, way: str) -> dict:
         # the next best quarter this way: outside every window of it, the reduced cost of the pack it costs least there, in EUR/kWh
@@ -296,7 +297,7 @@ class DistributionEntry(SolverEntry):
             return
         # both ways weighted by the buy price of their quarters (Jan, 2026-11-26)
         price = lambda f: round(float((f * buy).sum() / f.sum()), 4) if f.sum() else 0.0
-        lp.summary.append({"code": "battery", "v": {"charge_kwh": round(float(charge.sum() * 0.25), 1), "charge_price": price(charge), "discharge_kwh": round(float(discharge.sum() * 0.25), 1), "discharge_price": price(discharge), "loss": round(1 - AC_IN, 2), "wear": WEAR_EUR}})
+        lp.summary.append({"code": "battery", "v": {"charge_kwh": round(float(charge.sum() * 0.25), 1), "charge_price": price(charge), "discharge_kwh": round(float(discharge.sum() * 0.25), 1), "discharge_price": price(discharge), "loss": round(1 - self.ac_in, 2), "wear": WEAR_EUR}})
         lp.summary += self._windows(lp, charge, "charge") + self._windows(lp, discharge, "discharge")
         if lp.duals is None:
             return

@@ -23,6 +23,7 @@ from zeroconf import ServiceStateChange
 from zeroconf.asyncio import AsyncServiceBrowser, AsyncServiceInfo
 
 from .config import Config, read_field
+from .playground.solve import solve
 from .solver.baseload import BaseLoad
 from .solver.battery import DistributionEntry
 from .solver.boiler import BoilerElectric, BoilerHeatPump
@@ -433,6 +434,11 @@ class Coordinator:
             self.distribution.entity_update("run_duration", time.monotonic() - start)
         if x is not None:
             async_dispatcher_send(self.hass, f"{DOMAIN}_plan")
+
+    async def play(self, values: dict, series: dict) -> dict | None:
+        # a playground run on copies of the live entries, under the lock so it never reads them in the middle of a live run; nothing is written
+        async with self._solve_lock:
+            return await solve(self.solver, self.solver._entries, dt_util.now(), values, series) if self.distribution.planning else None
 
     async def unload(self) -> None:
         await self._store_save()

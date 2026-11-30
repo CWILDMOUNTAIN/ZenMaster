@@ -112,3 +112,31 @@ def test_an_anker_is_identified_by_the_serial_it_reports(monkeypatch) -> None:
         assert result["ok"] and (sub.data["sn"], sub.data["product"], sub.data["ip"]) == ("AZVDMWH1234567890", "DMWH", "10.0.0.20")
 
     asyncio.run(scenario())
+
+
+def test_play_hands_the_values_and_series_to_the_coordinator_and_sends_its_plan() -> None:
+    # the stand-in coordinator records what play gets and gives a plan back; that plan is the answer
+    calls: list = []
+
+    async def play(values, series):
+        calls.append((values, series))
+        return {"slot": 0}
+
+    coord = types.SimpleNamespace(distribution=None, play=play)
+    connection = Connection()
+    hass = types.SimpleNamespace(data={DOMAIN: {"entry": coord}})
+    asyncio.run(websocket.ws_play(hass, connection, {"id": 1, "values": {"ev": {"current_soc": 0.2}}, "series": {"solar": [1.0]}}))
+    assert calls == [({"ev": {"current_soc": 0.2}}, {"solar": [1.0]})]
+    assert connection.results == [{"slot": 0}]
+
+
+def test_play_without_a_plan_answers_not_ready() -> None:
+    # play gives None while the planning is off: the panel gets the not_ready error
+    async def play(values, series):
+        return None
+
+    coord = types.SimpleNamespace(distribution=None, play=play)
+    connection = Connection()
+    hass = types.SimpleNamespace(data={DOMAIN: {"entry": coord}})
+    asyncio.run(websocket.ws_play(hass, connection, {"id": 1, "values": {}, "series": {}}))
+    assert connection.results == [{"error": "not_ready", "message": "ZenMaster plan not ready yet"}]
