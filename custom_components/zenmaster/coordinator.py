@@ -73,7 +73,7 @@ PHASE_FRAGS = ((), ("phase_1", "phase1", "_l1", "phase_a"), ("phase_2", "phase2"
 NOT_METER = ("demand", "peak", "average", "min_power", "max_power", "threshold", "battery")
 # name fragments that give a P1 entity its direction: export (DSMR says returned) and import (DSMR says delivered)
 PRODUCED = ("produc", "returned")
-CONSUMED = ("consum", "delivered")
+CONSUMED = ("consum", "delivered", "verbruik")
 
 
 def phase_of(eid: str) -> Phase:
