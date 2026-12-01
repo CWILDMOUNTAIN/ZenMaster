@@ -348,13 +348,15 @@ class ZendureDriver(Driver):
         self._ips[find["sn"] or find["device_id"]] = ip
         # an address without a serial: the cloud brings its reports only on a topic that names the address
         if find["device_id"] and not find["sn"] and (client := self._mqtt_clients.get(ConnectionType.CLOUD)) is not None:
-            self._subscribe_meter(client, find["device_id"])
-        self.discover(find["sn"], find["product"], find["device_id"], find["prodkey"], ip)
+            key = self._subscribe_meter(client, find["device_id"])
+        self.discover(find["sn"] or find["reader_sn"], find["product"], find["device_id"], find["prodkey"] or key, ip)
 
-    def _subscribe_meter(self, client: Any, device_id: str) -> None:
+    def _subscribe_meter(self, client: Any, device_id: str) -> dict[str, Any] | None:
         # the cloud broker refuses a wildcard for the prodkey, so every meter prodkey gets its own subscription
         for key in [key for row in PRODUCTS.values() if row.cls is ZendureSmartMeter for key in row.prodkeys]:
             client.subscribe(f"/{key}/{device_id}/#")
+            return key
+        return None
 
     @classmethod
     async def probe(cls, hass: Any, ip: str) -> dict[str, Any] | None:
