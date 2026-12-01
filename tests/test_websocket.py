@@ -140,3 +140,25 @@ def test_play_without_a_plan_answers_not_ready() -> None:
     hass = types.SimpleNamespace(data={DOMAIN: {"entry": coord}})
     asyncio.run(websocket.ws_play(hass, connection, {"id": 1, "values": {}, "series": {}}))
     assert connection.results == [{"error": "not_ready", "message": "ZenMaster plan not ready yet"}]
+
+
+def test_a_code_saved_with_the_prices_is_exchanged_after_the_rebuild() -> None:
+    # the rebuild tick runs before authorise, so the code reaches the provider this save selected
+    calls: list = []
+
+    async def tick(rebuild=False):
+        calls.append(("tick", rebuild))
+
+    async def authorise(hass, otp):
+        calls.append(("authorise", otp))
+
+    async def scenario() -> None:
+        prices = types.SimpleNamespace(authorise=authorise)
+        config = types.SimpleNamespace(payload={}, deserialize_poly=lambda devices, section, payload: prices, serialize=lambda device, section, payload: None, save=lambda: asyncio.sleep(0))
+        coord = types.SimpleNamespace(config=config, devices=[], drivers={}, prices=prices, distribution=None, _tick=tick)
+        hass = types.SimpleNamespace(data={DOMAIN: {"entry": coord}}, async_create_task=asyncio.get_running_loop().create_task)
+        await websocket.ws_save_schema(hass, Connection(), {"id": 1, "action": "edit", "section": "prices", "payload": {"provider": "zonneplan", "otp": "123456"}})
+        await asyncio.sleep(0)
+
+    asyncio.run(scenario())
+    assert calls == [("tick", True), ("authorise", "123456"), ("tick", True)]
