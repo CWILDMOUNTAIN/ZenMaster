@@ -49,7 +49,7 @@ FLEET = [ConfigField("kwh", {"number": {"step": 0.1, "unit_of_measurement": "kWh
 
 def fields_of(obj: Any) -> list[ConfigField] | None:
     # every class carries its own fields, a subclass those of its parent
-    return getattr(type(obj), "CONFIG", None)
+    return getattr(obj, "CONFIG", None)
 
 
 class Config:

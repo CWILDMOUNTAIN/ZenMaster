@@ -11,8 +11,6 @@ from aiohttp import ClientTimeout
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .local_api import esp_version
-
 if TYPE_CHECKING:
     from .driver import ZendureDriver
 
@@ -21,6 +19,11 @@ _LOGGER = logging.getLogger(__name__)
 BASES = {"app": "https://app.zendure.tech/eu", "pre": "http://pre.zendure.tech/eu"}  # production, and the test environment with the betas
 APP_ID = "121c83f761305d6cf7e"
 USER_AGENT = "Zendure/4.3.1 (iPhone; iOS 14.4.2; Scale/3.00)"
+
+
+def esp_version(version: int) -> str:
+    # the firmware number as the device reports it (major << 12 | minor << 8 | patch) as 3.0.21
+    return f"{version >> 12}.{version >> 8 & 15}.{version & 255}"
 
 
 def file_name(module: dict) -> str:

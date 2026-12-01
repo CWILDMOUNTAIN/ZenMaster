@@ -23,6 +23,7 @@ from zeroconf import ServiceStateChange
 from zeroconf.asyncio import AsyncServiceBrowser, AsyncServiceInfo
 
 from .config import Config, read_field
+from .playground.solve import solve
 from .solver.baseload import BaseLoad
 from .solver.battery import DistributionEntry
 from .solver.boiler import BoilerElectric, BoilerHeatPump
@@ -37,6 +38,7 @@ from .deye.driver import DeyeDriver
 from .marstek.driver import MarstekDriver
 from .sessy.driver import SessyDriver
 from .zendure.driver import ZendureDriver
+from .zendure.local_api import local
 from .const import DOMAIN, PANEL_TITLE, Phase, watt_factor
 from .entity import EntityDevice, device_by_identifier, snakecase, unique_name
 from .device import DistributionDevice
@@ -124,6 +126,7 @@ class Coordinator:
         self.drivers = {cls.id: cls(hass, self.entry_id, self.devices, self.distribution) for cls in DRIVERS}
         for driver in self.drivers.values():
             driver.on_discovered = partial(self.discovered, kind=driver.id)
+        local(self.drivers["zendure"])  # ZenMaster's local extras on the Zendure driver
         self._browser: AsyncServiceBrowser | None = None  # mDNS for every driver's service types
         self.battery = DistributionEntry(self.distribution)  # the fleet in the LP; owns the plan-driven mode and the savings
         self.prices = DynamicPrice()
@@ -427,9 +430,15 @@ class Coordinator:
             if not self.distribution.planning:  # the solver is off: no plan, the fleet runs on its own control
                 return
             x = await self.solver.run(now or dt_util.now())
+            await self.solver.apply()  # only this run writes to the devices
             self.distribution.entity_update("run_duration", time.monotonic() - start)
         if x is not None:
             async_dispatcher_send(self.hass, f"{DOMAIN}_plan")
+
+    async def play(self, values: dict, series: dict) -> dict | None:
+        # a playground run on copies of the live entries, under the lock so it never reads them in the middle of a live run; nothing is written
+        async with self._solve_lock:
+            return await solve(self.solver, self.solver._entries, dt_util.now(), values, series) if self.distribution.planning else None
 
     async def unload(self) -> None:
         await self._store_save()

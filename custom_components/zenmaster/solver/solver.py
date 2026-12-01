@@ -108,6 +108,9 @@ class SolverEntry:
     def entry_postfail(self, lp: LpSolver):
         pass  # the solve gave no plan; an entry that acts on the last plan recovers here
 
+    async def entry_apply(self, lp: LpSolver):
+        pass  # the live run only, after the run: what the plan decided goes to the devices
+
     async def restore(self, hass) -> None:
         pass  # load persisted params (e.g. calibration, profiles) back into the entry; called once before init
 
@@ -324,6 +327,14 @@ class LpSolver:
                 entry.entry_postfail(self)
             except Exception:
                 _LOGGER.exception("entry_postfail failed for %s", type(entry).__name__)
+
+    async def apply(self) -> None:
+        # the live run hands the plan to the devices; a solver that only computes never calls this
+        for entry in self._entries:
+            try:
+                await entry.entry_apply(self)
+            except Exception:
+                _LOGGER.exception("entry_apply failed for %s", type(entry).__name__)
 
     def phase_room(self, phase: Phase, idx: int, total: float) -> float:
         factor = 3 if phase == Phase.all else 1

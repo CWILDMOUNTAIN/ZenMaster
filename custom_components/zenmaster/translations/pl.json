@@ -744,6 +744,10 @@
       "broker_host": {
         "name": "Broker",
         "description": "Dokąd raportują urządzenia: sam Home Assistant lub broker w sekcji Ekspert"
+      },
+      "apptoken": {
+        "name": "Token Home Assistant",
+        "description": "Z aplikacji Zendure: Ustawienia, Programista."
       }
     },
     "section": {

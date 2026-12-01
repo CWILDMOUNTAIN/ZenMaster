@@ -18,7 +18,7 @@ from .select import HaSelect
 from .sensor import HaSensor
 
 if TYPE_CHECKING:
-    from .distribution import DistributionMode
+    from .const import DistributionMode
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -112,6 +112,7 @@ class DistributionDevice(EntityDevice):
         self.soc_limit = 0  # the device's own verdict: 1 = full, 2 = empty, 0 = neither
         self.solar = 0
         self.grid_off_power = 0  # W the off-grid socket draws; sits inside gridInputPower and is invisible to P1
+        self.smart_mode = 0  # the reported smartMode: 1 feeds the off-grid socket from the battery, 0 runs it through the grid side
         self.bypass = False  # panels straight to the house: that output is not ours to count or steer
         self.temp = 25.0
         self.kwh = 0.0
@@ -196,7 +197,7 @@ class PolledDevice(DistributionDevice):
 
     def entity_create(self) -> None:
         # the entities every polled battery has; a brand creates its own and then calls this
-        HaNumber(self, "individual", uom="W", minimum=-10000, maximum=10000, on_changed=lambda _entity, _value: None)  # the setpoint of the individual mode, EM's own: nothing goes to the device
+        HaNumber(self, "individual", uom="W", minimum=-10000, maximum=10000, on_changed=lambda _entity, _value: None)  # the setpoint of the individual mode, the integration's own: nothing goes to the device
 
         HaSensor(self, "home_input", uom="W", device_class="power", state_class="measurement", aggr=True)
         HaSensor(self, "home_output", uom="W", device_class="power", state_class="measurement", aggr=True)
@@ -210,7 +211,7 @@ class PolledDevice(DistributionDevice):
         HaSensor(self, "rte", uom="%", state_class="measurement", precision=1)
 
     def soc_changed(self, entity: Any, value: Any) -> None:
-        # soc_min and soc_max are ZenMaster's own limits, nothing goes to the device; the fleet order follows them
+        # soc_min and soc_max are the integration's own limits, nothing goes to the device; the fleet order follows them
         setattr(self, entity.attr, value)
         if self.on_invalidate is not None:
             self.on_invalidate()

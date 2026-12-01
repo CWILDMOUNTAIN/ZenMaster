@@ -229,7 +229,7 @@ def test_an_old_install_moves_to_zenmaster(monkeypatch) -> None:
     coord, entry = _coord(manager)
     assert entry.subentries["01M"].title == "ZenMaster"
     assert updates == [("sensor.zen_master_charge_power_aggr", {"new_unique_id": "zenmaster_charge_power_aggr", "new_entity_id": "sensor.zenmaster_charge_power_aggr"})]
-    assert coord.distribution.entities["charge_power"]._attr_unique_id == "zenmaster_charge_power"
+    assert coord.distribution.entities["charge_power"].internal_integration_suggested_object_id == "zenmaster_charge_power"
 
     # a stored state under the old unique id is found back under the new one
     section = {"zen_master_charge_power_aggr": 12.5}
@@ -243,3 +243,36 @@ def test_an_old_install_moves_to_zenmaster(monkeypatch) -> None:
     except Exception:
         pass  # the rest of the setup needs more of HA than the stub has; the stored states are moved before it
     assert section == {"zenmaster_charge_power_aggr": 12.5}
+
+
+def test_the_unique_ids_move_to_the_device_identity(monkeypatch, caplog) -> None:
+    # name-based unique_ids become {device_id}_{translation_key}; the entity_id is never passed, a moved one and a foreign one are left alone, a refusal is logged
+    import custom_components.zenmaster.entity as entity_module
+
+    updates = []
+
+    def update(entity_id, **kw) -> None:
+        if kw["new_unique_id"] == "SN2_soc":
+            raise ValueError("Unique id 'SN2_soc' is already in use")
+        updates.append((entity_id, kw))
+
+    devices = [SimpleNamespace(id="d1", identifiers={("zenmaster", "SN1")}), SimpleNamespace(id="d2", identifiers={("zenmaster", "SN2")}), SimpleNamespace(id="d3", identifiers={("other", "x")})]
+    entities = {"d1": [SimpleNamespace(entity_id="sensor.sf800_a1_soc", unique_id="sf800_a1_soc", platform="zenmaster", translation_key="soc"), SimpleNamespace(entity_id="sensor.sf800_a1_power", unique_id="SN1_power", platform="zenmaster", translation_key="power"), SimpleNamespace(entity_id="sensor.foreign", unique_id="foreign", platform="other", translation_key="soc")], "d2": [SimpleNamespace(entity_id="sensor.sf800_b2_soc", unique_id="sf800_b2_soc", platform="zenmaster", translation_key="soc"), SimpleNamespace(entity_id="sensor.sf800_b2_temp", unique_id="sf800_b2_temp", platform="zenmaster", translation_key="temp")], "d3": [SimpleNamespace(entity_id="sensor.x_soc", unique_id="x_soc", platform="zenmaster", translation_key="soc")]}
+    monkeypatch.setattr(entity_module.er, "async_get", lambda hass: SimpleNamespace(async_update_entity=update))
+    monkeypatch.setattr(entity_module.er, "async_entries_for_device", lambda registry, device_id, include_disabled_entities: entities[device_id] if include_disabled_entities else [])
+    monkeypatch.setattr(entity_module.dr, "async_entries_for_config_entry", lambda registry, entry_id: devices if entry_id == "entry" else [])
+    entity_module.migrate_unique_ids(SimpleNamespace(), "entry")
+    assert updates == [("sensor.sf800_a1_soc", {"new_unique_id": "SN1_soc"}), ("sensor.sf800_b2_temp", {"new_unique_id": "SN2_temp"})]
+    assert "sf800_b2_soc" in caplog.text and "SN2_soc" in caplog.text, "the refused one is logged with both ids, the rest still moved"
+
+
+def test_the_migration_runs_once_from_2_1(monkeypatch) -> None:
+    # a 2.1 entry is converted and goes to 2.2; a 2.2 entry and a newer one (a downgrade) are left alone
+    import custom_components.zenmaster as integration
+
+    calls, updates = [], []
+    monkeypatch.setattr(integration, "migrate_unique_ids", lambda hass, entry_id: calls.append(entry_id))
+    hass = SimpleNamespace(config_entries=SimpleNamespace(async_update_entry=lambda entry, **kw: updates.append((entry.entry_id, kw))))
+    for minor in (1, 2, 3):
+        assert asyncio.run(integration.async_migrate_entry(hass, SimpleNamespace(entry_id=f"e{minor}", version=2, minor_version=minor))) is True
+    assert calls == ["e1"] and updates == [("e1", {"minor_version": 2})]

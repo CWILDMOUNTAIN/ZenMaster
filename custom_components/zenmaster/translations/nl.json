@@ -744,6 +744,10 @@
       "broker_host": {
         "name": "Broker",
         "description": "Waar de devices rapporteren: Home Assistant zelf, of de broker onder Expert"
+      },
+      "apptoken": {
+        "name": "Home Assistant-token",
+        "description": "Uit de Zendure-app: Instellingen, Ontwikkelaar."
       }
     },
     "section": {

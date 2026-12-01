@@ -1,4 +1,4 @@
-"""Binary sensor platform for the ZenMaster integration."""
+"""Binary sensor platform for the integration."""
 
 from __future__ import annotations
 

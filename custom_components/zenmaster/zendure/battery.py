@@ -36,11 +36,14 @@ class ZendureBattery(EntityDevice):
     """Battery pack with per-cell monitoring entities."""
 
     _registry: dict[str, ZendureBattery] = {}
+    DIAGNOSTIC = HaSensor  # a reported property without a definition is shown as a diagnostic sensor, not dropped
+    HANDLED = ("packType",)  # read when the pack is created
 
     def __init__(self, hass: HomeAssistant, sn: str, parent: Any, pack_type: int | None = None) -> None:
         ZendureBattery._registry[sn] = self
         self.sn = sn
-        self.model, self.kWh = battery_type(sn, pack_type)
+        # packType 70 marks the internal pack only under an SF4000: an SF800 reports it for every pack, the AB1000S included
+        self.model, self.kWh = battery_type(sn, pack_type if getattr(parent, "model", "").lower().replace(" ", "").startswith("solarflow4000") else None)
         device_id = f"{self.model}_{sn[-8:]}"
 
         # the name is fixed the first time the pack is seen and kept in the parent's subentry, like the device names

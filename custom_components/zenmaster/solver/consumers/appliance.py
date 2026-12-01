@@ -82,6 +82,7 @@ class Appliance(SolverEntry, ConsumerDevice):
         self._cycle_kwh = 0.0  # measured energy of the running cycle
         self._cycle_cost = 0.0  # that energy priced at the quarter it was used in
         self._direct_until = 0.0  # until when a start runs at once instead of waiting for its window
+        self._start = False  # the plan wants it on in this quarter; entry_apply switches it
 
     def entity_create(self) -> None:
         # the direct-start switch beside the settings; it ends on its own after _DIRECT_S
@@ -255,10 +256,14 @@ class Appliance(SolverEntry, ConsumerDevice):
             lp.reasons[self.data.id] = [{"at": 12 + (start or 0), "code": "appliance_window" if start is not None else "appliance_no_window", "v": {"price": round(float(price), 4), "deadline": int(now.timestamp()) // 900 * 900 + 900 * latest, "rule": rule, "skipped": int(skipped)}}]
         # the plan wants it on now: keep asking until the appliance actually draws, so a command lost while the
         # switch was unavailable is simply sent again. busy follows the measurement, in on_power.
-        if self.manage and self.armed and not self.busy and self.data.data[12] > 0 and (switch == "off" or self.switch_type in ("pause", "remote") or not self._switched):
+        self._start = self.manage and self.armed and not self.busy and self.data.data[12] > 0 and (switch == "off" or self.switch_type in ("pause", "remote") or not self._switched)
+        if self._start:
             self.status = EntryStatus.planned  # running only once power is actually measured, in on_power
-            if self._switched:
-                await self._switch(lp.hass, True)
+
+    async def entry_apply(self, lp: LpSolver) -> None:
+        # keep asking until the appliance actually draws, so a lost command is simply sent again
+        if self._start and self._switched:
+            await self._switch(lp.hass, True)
 
     async def command(self, hass, action: str) -> None:
         if action == "start":

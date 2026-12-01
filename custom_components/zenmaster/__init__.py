@@ -4,6 +4,7 @@ import importlib
 import logging
 
 from .const import DOMAIN
+from .entity import migrate_unique_ids
 
 _LOGGER = logging.getLogger(__name__)
 PLATFORMS = ["sensor", "number", "binary_sensor", "select", "switch", "button", "time", "update"]
@@ -11,6 +12,14 @@ PLATFORMS = ["sensor", "number", "binary_sensor", "select", "switch", "button", 
 
 async def async_remove_config_entry_device(hass, entry, device) -> bool:
     # HA asks this before it lets the user delete a device from the entry
+    return True
+
+
+async def async_migrate_entry(hass, entry) -> bool:
+    # 2.1 -> 2.2: the unique_ids move from the device name to the device identity, once; a newer minor version (a downgrade) is left alone
+    if entry.version == 2 and entry.minor_version < 2:
+        migrate_unique_ids(hass, entry.entry_id)
+        hass.config_entries.async_update_entry(entry, minor_version=2)
     return True
 
 

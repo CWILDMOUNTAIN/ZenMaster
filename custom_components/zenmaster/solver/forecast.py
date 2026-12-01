@@ -67,6 +67,10 @@ class Forecast(SolverEntry):
         self.sun = lp.sun = lp.data("sun", "W/m2", 7, source="meteo")  # global irradiance, the solar gain of the house
 
     async def entry_prerun(self, lp: LpSolver, now: datetime):
+        # without HA nothing is fetched: the sun bound follows from the series and the meters it was given
+        if self.hass is None:
+            self.solar_lp.upper[:] = self.solar.data[12:12 + lp.horizon] - sum(self.meters.values())
+            return
         # Recalibrate the POA once a day; blocking on cold start (first solve needs it), background after.
         today = now.astimezone(timezone.utc).date()
         if today != self._last_cal:

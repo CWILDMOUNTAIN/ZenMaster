@@ -1,5 +1,5 @@
 import type { Plan, ConsumerSeries, BatterySeries, Kpis, Explain } from '../types.js';
-import { api } from './api.js';
+import { api, type PlanReply } from './api.js';
 
 // Maps the live get_plan output into a uniform Plan.
 // Dashboard/planning render off the resulting series map regardless of source.
@@ -38,11 +38,15 @@ function buildPlan(series: Record<string, number[]>, times: string[], start: num
 // cached client-side and each view slices its own window out of it (no refetch on tab switch).
 const HISTORY = 12;
 const SLOT_MS = SLOT_MIN * 60 * 1000;
-let _full: Record<string, number[]> = {};
-let _known = 0;  // where the real prices end, from the price series
-// epoch ms of index 0 of the cached plan, from the quarter the solver ran in
-let _slot0 = 0;
-let _explain: Explain | null = null;  // the explanation of the cached plan, on the same indices as its series
+// one cached full plan: the live one, and the scenario of the play mode beside it
+interface Cache {
+  full: Record<string, number[]>;
+  known: number;  // where the real prices end, from the price series
+  slot0: number;  // epoch ms of index 0 of the cached plan, from the quarter the solver ran in
+  explain: Explain | null;  // the explanation of the cached plan, on the same indices as its series
+}
+export type Which = 'live' | 'play';
+const _cache: Record<Which, Cache> = { live: { full: {}, known: 0, slot0: 0, explain: null }, play: { full: {}, known: 0, slot0: 0, explain: null } };
 
 function windowTimes(t0: number, count: number): string[] {
   const out: string[] = [];
@@ -53,39 +57,42 @@ function windowTimes(t0: number, count: number): string[] {
   return out;
 }
 
-// Re-fetch the full plan into the cache (first load + on each push).
-export async function refetchLive(): Promise<void> {
-  const plan = await api.getPlan();
+// Re-fetch a full plan into its cache: the live one on first load and each push, the scenario with get set to a play run.
+export async function refetchLive(which: Which = 'live', get: () => Promise<PlanReply> = api.getPlan): Promise<void> {
+  const plan = await get(), c = _cache[which];
   const full: Record<string, number[]> = {};
   for (const item of plan.series) full[item.id] = item.values;
-  _full = full;
-  _known = plan.series.find((x) => x.id === 'price_buy')?.known ?? 0;
-  _explain = plan.explain ?? null;
+  c.full = full;
+  c.known = plan.series.find((x) => x.id === 'price_buy')?.known ?? 0;
+  c.explain = plan.explain ?? null;
   // the quarter the solver ran in; before the first run there is none yet, then now
-  _slot0 = ((plan.slot ?? Math.floor(Date.now() / SLOT_MS)) - HISTORY) * SLOT_MS;
+  c.slot0 = ((plan.slot ?? Math.floor(Date.now() / SLOT_MS)) - HISTORY) * SLOT_MS;
 }
+
+// a live series from the quarter of the last run on, the part a scenario can change
+export const liveFrom = (id: string): number[] => _cache.live.full[id]?.slice(HISTORY) ?? [];
 
 // the explanation for one window: the quarters shifted to it, the reduced costs sliced like the series
-function sliceExplain(start: number, end: number): Explain | undefined {
-  if (!_explain) return undefined;
+function sliceExplain(explain: Explain | null, start: number, end: number): Explain | undefined {
+  if (!explain) return undefined;
   const at = <T extends { at: number }>(xs: T[]) => xs.filter((x) => x.at >= start && x.at < end).map((x) => ({ ...x, at: x.at - start }));
   const reasons: Explain['reasons'] = {}, reduced: Explain['reduced'] = {};
-  for (const id in _explain.reasons) reasons[id] = at(_explain.reasons[id]);
-  for (const id in _explain.reduced) reduced[id] = _explain.reduced[id].slice(start, end);
-  return { binding: at(_explain.binding), reduced, reasons, summary: _explain.summary };  // the summary holds for the whole plan, it is not sliced
+  for (const id in explain.reasons) reasons[id] = at(explain.reasons[id]);
+  for (const id in explain.reduced) reduced[id] = explain.reduced[id].slice(start, end);
+  return { binding: at(explain.binding), reduced, reasons, summary: explain.summary };  // the summary holds for the whole plan, it is not sliced
 }
 
-// Build a Plan for one window [start, end) by slicing the cached full series (clamped per series).
-export function sliceLive(start: number, end: number, config: any): Plan {
-  const series: Record<string, number[]> = {};
+// Build a Plan for one window [start, end) by slicing a cached full series (clamped per series).
+export function sliceLive(start: number, end: number, config: any, which: Which = 'live'): Plan {
+  const c = _cache[which], series: Record<string, number[]> = {};
   let count = 0;
-  for (const id in _full) {
-    const v = _full[id].slice(start, end);
+  for (const id in c.full) {
+    const v = c.full[id].slice(start, end);
     series[id] = v;
     if (v.length > count) count = v.length;
   }
-  const t0 = _slot0 + start * SLOT_MS;
-  return { ...buildPlan(series, windowTimes(t0, count), t0, Math.max(0, HISTORY - start), config), priceKnown: _known, explain: sliceExplain(start, end) };
+  const t0 = c.slot0 + start * SLOT_MS;
+  return { ...buildPlan(series, windowTimes(t0, count), t0, Math.max(0, HISTORY - start), config), priceKnown: c.known, explain: sliceExplain(c.explain, start, end) };
 }
 
 // one past day as it really went (get_day): the quarters of that day from midnight, without a now

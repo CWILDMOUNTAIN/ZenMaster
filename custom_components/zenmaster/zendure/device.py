@@ -5,6 +5,9 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import random
+import re
+import string
 import time
 from contextlib import suppress
 from enum import IntEnum
@@ -14,9 +17,11 @@ from bleak import BleakClient
 from bleak_retry_connector import establish_connection
 from homeassistant.components import bluetooth
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 
 from ..const import DOMAIN
+from ..sensor import HaSensor
 
 if TYPE_CHECKING:
     from .driver import ZendureDriver
@@ -29,6 +34,20 @@ READ_CHAR = "0000c305-0000-1000-8000-00805f9b34fb"
 
 # the BLE advertised name of a legacy/Hyper device starts with a per-product letter (from solarflow-bt-manager), not sn[0]
 BLE_LETTER = {"hyper": "E", "hub1200": "P", "hub2000": "H", "aio": "R", "ace": "F"}
+
+# the waits of the panel's provisioning: between the messages, for the switch to Wi-Fi, for the device id, between its polls and between connect tries
+PROVISION_STEP_S = 2.0
+PROVISION_SWITCH_S = 25.0
+PROVISION_DEADLINE_S = 90.0
+PROVISION_POLL_S = 1.5
+BLE_RETRY_S = 1.0
+
+SECRET = re.compile(r'("(?:token|password|psw|pwd|passwd|wifiPsw)"\s*:\s*)"(?:[^"\\]|\\.)*"', re.I)
+
+
+def masked(text: str) -> str:
+    # tokens and passwords never reach the raw log
+    return SECRET.sub(r'\1"***"', text)
 
 
 def signed_convert(v) -> int:
@@ -61,12 +80,15 @@ class Command(IntEnum):
 class ConnectionType(IntEnum):
     OFFLINE = 0
     LOCAL = 1
+    CLOUD = 2
     ZENSDK = 3
     BLE = 4
 
 
 class ZendureDevice:
     """Zendure identity, HA registry entry and BLE transport; the concrete class runs EntityDevice.__init__ after this."""
+
+    DIAGNOSTIC = HaSensor  # a reported property without a definition is shown as a diagnostic sensor, not dropped
 
     def __init__(self, hass: HomeAssistant, driver: ZendureDriver | None, subentry_id: str | None, name: str, data: dict[str, Any], model: str) -> None:
         self.driver = driver
@@ -88,11 +110,10 @@ class ZendureDevice:
         self._msg_id: int = 100000
         self.modules: dict[str, int] = {}  # firmware version per module, from the device's own firmware report
         self.esp_version = 0  # the zenSDK version (ESP32 module); 0 = zenSDK 2, which does not report it
-        self.ota: dict | None = None  # the pending firmware update, the list the device fetches from the API
-        self.firmware: Any = None  # the HA update entity, once the account lists the device
         self._ble_client: BleakClient | None = None
         # the device's BLESPP greeting, which a connect waits for
         self._ble_spp = asyncio.Event()
+        self._ble_id = ""  # the device id the device names over BLE, which a provisioning waits for
         if driver is not None:
             # the registry entry carries what HA shows; the serial and the device key stay in the subentry
             dr.async_get(hass).async_get_or_create(config_entry_id=driver.entry_id, config_subentry_id=subentry_id, identifiers={(DOMAIN, self.sn)}, name=name, manufacturer=driver.manufacturer, model=model, model_id=self.prodkey or None, connections={(dr.CONNECTION_BLUETOOTH, self.blemac)} if self.blemac else None)
@@ -111,7 +132,7 @@ class ZendureDevice:
             self.hass.async_create_task(self._ble_client.disconnect())
             self._ble_client = None
 
-    async def _ble_connect(self) -> bool:
+    async def _ble_connect(self, read: bool = True) -> bool:
         if self._ble_client and self._ble_client.is_connected:
             return True
         self._ble_client = None
@@ -136,7 +157,8 @@ class ZendureDevice:
             await self._ble_client.start_notify(READ_CHAR, self._ble_on_notify)
             with suppress(TimeoutError):
                 await asyncio.wait_for(self._ble_spp.wait(), 10)
-            await self._ble_command({"properties": ["getAll"], "method": "read"})  # kicks off the continuous reporting
+            if read:
+                await self._ble_command({"properties": ["getAll"], "method": "read"})  # kicks off the continuous reporting
             return True
         except Exception:
             _LOGGER.debug("BLE connect failed for %s", self.device_id, exc_info=True)
@@ -155,7 +177,15 @@ class ZendureDevice:
                 command["messageId"] = self._msg_id
                 command["timestamp"] = int(time.time())
                 command["deviceId"] = self.device_id
-            _LOGGER.debug("BLE -> %s: %s", self.device_id, json.dumps(command))
+            _LOGGER.debug("BLE -> %s: %s", self.device_id, masked(json.dumps(command)))
+            return await self._ble_write(command)
+        except Exception:
+            _LOGGER.debug("BLE command failed for %s", self.device_id)
+            return False
+
+    async def _ble_write(self, command: dict) -> bool:
+        # the command written as it is; no log line receives it, so the network message's password and token never reach the log
+        try:
             await self._ble_client.write_gatt_char(COMMAND_CHAR, json.dumps(command).encode(), response=False)
             return True
         except Exception:
@@ -168,11 +198,66 @@ class ZendureDevice:
         except (UnicodeDecodeError, json.JSONDecodeError):
             return
         if response.get("method") != "report":
-            _LOGGER.debug("BLE <- %s: %s", self.device_id, data.decode("utf-8", "ignore"))
+            _LOGGER.debug("BLE <- %s: %s", self.device_id, masked(data.decode("utf-8", "ignore")))
         method = response.get("method")
+        # the id the device names itself by, as the panel learns it
+        if response.get("deviceId"):
+            self._ble_id = str(response["deviceId"])
         if method == "BLESPP" and self._ble_client:
             # ack every BLESPP with a bare BLESPP_OK, exactly like the proven scripts: no messageId, timestamp or deviceId
             asyncio.get_running_loop().create_task(self._ble_client.write_gatt_char(COMMAND_CHAR, b'{"method": "BLESPP_OK"}', response=False))
             self._ble_spp.set()
         if method == "report":
             self.update_properties(response, time.time())  # telemetry is a continuous push, replies answer a request
+
+    async def provision(self, ssid: str, password: str) -> None:
+        """Move the device onto the broker over HA's Bluetooth, with the panel's sequence; the network and the token are never kept."""
+        if not self.blemac:
+            raise HomeAssistantError(f"{self.name}: no Bluetooth address known")
+        self._ble_id = ""
+        token = "".join(random.choices(string.ascii_letters + string.digits, k=16))
+        try:
+            # connect, then the device info and the network with the broker, a step apart
+            await self._ble_link(3)
+            await asyncio.sleep(PROVISION_STEP_S)
+            await self._ble_send({"messageId": 101, "method": "deviceInfo", "slaveSN": "jump", "timeZone": "GMT+08:00"})
+            await asyncio.sleep(PROVISION_STEP_S)
+            self._ble_pair()
+            # the network message goes past the command log, which only names the device
+            _LOGGER.debug("BLE -> %s: network message", self.device_id)
+            if not await self._ble_write({"AM": 3, "homeId": 64847, "iotUrl": self.driver.broker_host, "messageId": 1002, "method": "token", "password": password, "ssid": ssid, "timeZone": "GMT+08:00", "token": token}):
+                raise HomeAssistantError(f"{self.name}: not reachable over Bluetooth")
+            await asyncio.sleep(PROVISION_STEP_S)
+            # station switches it over; the device may have dropped the link by now
+            await self._ble_link(20)
+            await self._ble_send({"messageId": 1003, "method": "station"})
+            await asyncio.sleep(PROVISION_SWITCH_S)
+            # done once the device has named its id; asked for it while it reboots onto the network
+            deadline = time.time() + PROVISION_DEADLINE_S
+            while not self._ble_id and time.time() < deadline:
+                with suppress(HomeAssistantError):
+                    await self._ble_link(20)
+                    await self._ble_command({"messageId": "1", "method": "getInfo", "timestamp": int(time.time() * 1000)})
+                await asyncio.sleep(PROVISION_POLL_S)
+            if not self._ble_id:
+                raise HomeAssistantError(f"{self.name}: no answer over Bluetooth")
+            self._ble_pair()
+        finally:
+            self._ble_close()
+
+    async def _ble_link(self, tries: int) -> None:
+        # the panel's connect: a number of tries a second apart, without the reporting kick
+        for _ in range(tries):
+            if await self._ble_connect(read=False):
+                return
+            await asyncio.sleep(BLE_RETRY_S)
+        raise HomeAssistantError(f"{self.name}: not reachable over Bluetooth")
+
+    async def _ble_send(self, command: dict) -> None:
+        if not await self._ble_command(command):
+            raise HomeAssistantError(f"{self.name}: not reachable over Bluetooth")
+
+    def _ble_pair(self) -> None:
+        # the own broker lets this device in from its new address for a while; a configured broker has no window
+        if self.driver.broker.server is not None and (device_id := self._ble_id or self.device_key):
+            self.driver.broker.pair(device_id)
