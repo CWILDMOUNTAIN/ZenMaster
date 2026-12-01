@@ -24,7 +24,7 @@ class ZendureSmartMeter(ZendureDevice, EntityDevice):
     def __init__(self, hass: HomeAssistant, driver: ZendureDriver | None, subentry_id: str | None, name: str, data: dict[str, Any], model: str) -> None:
         ZendureDevice.__init__(self, hass, driver, subentry_id, name, data, model)
         EntityDevice.__init__(self, hass, data["sn"], name, subentry_id)
-        self.reader_sn: str = data.get("reader_sn", "")  # the reader announces itself on mDNS under its own serial
+        self.reader_sn: str = data.get("reader_sn", "") or data.get("sn", "") # the reader announces itself on mDNS under its own serial
         self.connection = ConnectionType.OFFLINE
         self.mqtt: mqtt.Client | None = None
 
