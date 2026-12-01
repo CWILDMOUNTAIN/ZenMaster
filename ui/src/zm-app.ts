@@ -1,19 +1,22 @@
 import { LitElement, html, svg, css, nothing, PropertyValues } from 'lit';
 import { state, property } from 'lit/decorators.js';
-import type { Plan, Schema, TabId, Theme, HistoryDay } from './types.js';
+import type { Plan, Schema, TabId, Theme, HistoryDay, PlayKnobs, Explain } from './types.js';
 import { tokens } from './tokens.js';
 import { api } from './service/api.js';
 import { loadTranslations, t } from './service/i18n.js';
 import { STATIC_URL } from './service/ha.js';
-import { sliceLive, refetchLive } from './service/loader.js';
+import { sliceLive, refetchLive, liveFrom } from './service/loader.js';
 import { PANEL_COLORS, chartData, headStats, summaryView, type HeadStats } from './derive.js';
-import { byKind } from './service/drivers.js';
+import { byKind, fleetDevices } from './service/drivers.js';
 import './components/zm-overview.js';
 import './components/zm-cijfers.js';
 import './components/zm-forecast.js';
 import './components/zm-settings.js';
 
 const TAB_LABEL: Record<TabId, string> = { dashboard: 'Planning', devices: 'Apparaten', solar: 'Solar', cijfers: 'History', settings: 'Settings' };
+
+// the scenario amount of a play plan: the grid cost over the horizon minus what the batteries hold more at the end than at the start
+const amount = (summary: Explain['summary']): number | null => { const c = summary?.find((x) => x.code === 'cost')?.v; return c ? c.eur - (c.stock ?? 0) : null; };
 
 export class ZmApp extends LitElement {
   @property({ type: Boolean }) embedded = false;  // inside the HA panel: hide our own logo (HA titles it)
@@ -33,7 +36,15 @@ export class ZmApp extends LitElement {
   @state() private _status: 'loading' | 'ok' | 'error' = 'loading';
   @state() private _error = '';
   @state() private _optimizing = true;
+  @state() private _play = false;  // the scenario mode of the planning
+  @state() private _knobs: PlayKnobs = { batteries: true, rte: null, cents: 0 };
+  @state() private _playPlan: Plan | null = null;  // the scenario, sliced like the live plan once a run has filled its cache
+  @state() private _scen: number | null = null;  // the scenario amount of the scenario run
+  @state() private _ref: number | null = null;  // the scenario amount of the reference run without knobs
+  @state() private _playErr = '';
   private _d: any = null;
+  private _p: any = null;  // the chart data of the scenario
+  private _playQueue: Promise<void> = Promise.resolve();  // the play runs, one after the other
   private _unsubPlan: (() => void) | null = null;
 
   connectedCallback(): void {
@@ -84,6 +95,31 @@ export class ZmApp extends LitElement {
     if (!this._config) return;
     const [a, b] = this._window(this._tab);
     this._plan = sliceLive(a, b, this._config);
+    // the scenario on the same window, once a run has filled its cache
+    if (this._playPlan) this._playPlan = sliceLive(a, b, this._config, 'play');
+  }
+
+  // the knobs as the command's values and series: no packs, another round trip, every price shifted
+  private _playArgs(): [Record<string, Record<string, unknown>>, Record<string, number[]>] {
+    const k = this._knobs, values: Record<string, Record<string, unknown>> = {}, series: Record<string, number[]> = {};
+    if (!k.batteries) for (const id in fleetDevices(this._config)) values[id] = { kwh: 0 };
+    if (k.rte != null) values.solver = { ac_in: k.rte / 100 };
+    if (k.cents) for (const id of ['price_buy', 'price_sell']) series[id] = liveFrom(id).map((v) => v + k.cents / 100);
+    return [values, series];
+  }
+
+  // with play on, the reference run without knobs (when ref) and the scenario run, queued behind the runs before; a failure shows and keeps the last result
+  private _playRun(ref: boolean): void {
+    this._playQueue = this._playQueue.then(async () => {
+      if (!this._play) return;
+      this._playErr = '';
+      try {
+        if (ref) this._ref = amount((await api.play({}, {})).explain?.summary);
+        await refetchLive('play', () => api.play(...this._playArgs()));
+        this._playPlan = sliceLive(...this._window(this._tab), this._config, 'play');
+        this._scen = amount(this._playPlan.explain?.summary);
+      } catch (e: any) { this._playErr = e?.message ?? String(e); }
+    });
   }
 
   private async _subscribe(): Promise<void> {
@@ -103,6 +139,8 @@ export class ZmApp extends LitElement {
     this._add = bundle.add ?? [];
     this._version = bundle.version ?? '';
     try { await refetchLive(); this._reslice(); } catch { /* no plan */ }
+    // a new live plan: the reference and the scenario again
+    this._playRun(true);
   }
 
   private async _onPush(): Promise<void> {
@@ -119,6 +157,7 @@ export class ZmApp extends LitElement {
     if (changed.has('_config') && this._config && !this._tabIds().includes(this._tab)) this._tab = 'devices';  // a hidden tab falls back to the devices
     if (changed.has('_tab')) this._reslice();  // re-slice the cached full plan for this tab's window
     if (changed.has('_plan') || changed.has('_tab') || changed.has('_history')) this._d = this._plan ? chartData(this._plan, this._history) : null;
+    if (changed.has('_playPlan') || changed.has('_tab')) this._p = this._playPlan ? chartData(this._playPlan) : null;
   }
 
   private async _load() {
@@ -241,7 +280,8 @@ export class ZmApp extends LitElement {
 
   private _content() {
     switch (this._tab) {
-      case 'dashboard': return html`<zm-overview view="plan" .d=${this._d} .theme=${this._theme} .config=${this._config} .schema=${this._schema} .hass=${this.hass} .actions=${this._actions} .tiles=${this._tiles} .add=${this._add} .version=${this._version}></zm-overview>`;
+      case 'dashboard': return html`<zm-overview view="plan" .d=${this._d} .theme=${this._theme} .config=${this._config} .schema=${this._schema} .hass=${this.hass} .actions=${this._actions} .tiles=${this._tiles} .add=${this._add} .version=${this._version}
+        .play=${this._p} .playing=${this._play} .knobs=${this._knobs} .scenEur=${this._scen} .refEur=${this._ref} .playErr=${this._playErr} @zm-play=${() => { this._play = !this._play; this._playRun(true); }} @zm-knobs=${(e: CustomEvent) => { this._knobs = e.detail; this._playRun(false); }}></zm-overview>`;
       case 'cijfers': return html`<zm-cijfers .d=${this._d} .theme=${this._theme}></zm-cijfers>`;
       case 'devices': return html`<zm-overview view="tiles" .d=${this._d} .theme=${this._theme} .config=${this._config} .schema=${this._schema} .hass=${this.hass} .actions=${this._actions} .tiles=${this._tiles} .add=${this._add} .version=${this._version}></zm-overview>`;
       case 'settings': return html`<zm-settings .schema=${this._schema} .config=${this._config} .hass=${this.hass} ></zm-settings>`;

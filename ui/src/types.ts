@@ -88,6 +88,9 @@ export interface Explain {
   summary?: Array<{ code: string; v: Record<string, any> }>;  // the plan as a whole, one entry per part
 }
 
+// the global knobs of the play mode: the batteries on or off, the round trip in percent (null: no change), every price shifted by cents
+export interface PlayKnobs { batteries: boolean; rte: number | null; cents: number }
+
 export interface Plan {
   times: string[];
   start: number;  // epoch ms of times[0]

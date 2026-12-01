@@ -13,6 +13,7 @@ from custom_components.zenmaster.coordinator import Coordinator
 from custom_components.zenmaster.number import HaNumber
 from custom_components.zenmaster.select import HaSelect
 from custom_components.zenmaster.sensor import HaSensor
+from tests.playground.live import live_set
 
 for cls in (HaSensor, HaNumber, HaBinarySensor, HaSelect):
     cls.add = staticmethod(lambda *a, **k: None)  # no HA platform in tests
@@ -133,3 +134,14 @@ def test_track_p1_on_our_own_meters_needs_no_profile(monkeypatch: pytest.MonkeyP
     coord, _ = make_coordinator(monkeypatch, [power_entity(f"sensor.smartmeter_{k}", platform="zenmaster") for k in ("total_power", "phase1_power")])
     coord._track_p1("device")
     assert coord.p1_slots["total"] == [("sensor.smartmeter_total_power", 1)]
+
+
+def test_play_gives_a_plan_and_writes_nothing(monkeypatch) -> None:
+    # the coordinator on the live solver of the playground tests, planning on: play gives a plan and the hass records no call
+    live, entries, now, hass = live_set()
+    coord, _ = make_coordinator(monkeypatch, [])
+    coord.solver, coord.distribution.planning = live, True
+    hass.out.clear()
+    plan = asyncio.run(coord.play({"ev": {"connected": False}}, {}))
+    assert plan is not None and plan["slot"] == live.plan()["slot"]
+    assert hass.out == []

@@ -32,7 +32,6 @@ export class ZmGroup extends LitElement {
   @property({ type: Boolean }) autoEdit = false;  // a row just added: open it and start editing right away
   @property() newType = '';  // add mode: an empty form that files a new subentry of this type on save
   @property({ attribute: false }) preset: Record<string, unknown> = {};  // what the tile presets (the appliance kind)
-  @property() newTitle = '';  // the name a consumer or solar group is filed under
   @property() subentry = '';  // the subentry the entry is saved and removed through, when it is not the entry itself (a device, a solar group)
 
   @state() private _editing = false;
@@ -120,11 +119,12 @@ export class ZmGroup extends LitElement {
   }
 
   private async _add() {
-    // a new entry: the form and the tile's preset go to the backend, which files it and answers with its subentry id
+    // a new entry: the form and the tile's preset go to the backend, which files it and answers with its subentry id; the name field is the title
     this._saving = true;
     this._result = null;
+    const { name, ...data } = { ...this.preset, ...this._draft };
     try {
-      const res = await api.addSubentry(this.newType, this.newTitle, { ...this.preset, ...this._draft });
+      const res = await api.addSubentry(this.newType, String(name ?? ''), data);
       this._result = res;
       if (res.ok) this.dispatchEvent(new CustomEvent('zm-added', { detail: res.subentry_id, bubbles: true, composed: true }));
     } catch (e: any) {
@@ -181,7 +181,7 @@ export class ZmGroup extends LitElement {
       input.zin, select.zin, .ro, ha-selector { width: 100%; }
       ha-selector { display: block; }
       input.zin, select.zin { background: var(--zm-card); color: var(--zm-text); border: 1px solid var(--zm-border); border-radius: 7px; font-family: var(--zm-font-body); font-weight: 700; font-size: var(--zm-fs-m); padding: 4px 9px; text-align: right; box-sizing: border-box; }
-      select.zin { text-align: left; }
+      select.zin, input.zin[type="text"], input.zin[type="password"] { text-align: left; }
       input.zin:focus, select.zin:focus { outline: none; border-color: var(--zm-primary); }
       .actionrow { grid-column: 1 / -1; display: flex; padding: 2px 0; }
       .ghostbtn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--zm-border); background: transparent; color: var(--zm-text-dim); border-radius: 999px; padding: 6px 13px; font-family: var(--zm-font-body); font-size: var(--zm-fs-s); font-weight: 800; }

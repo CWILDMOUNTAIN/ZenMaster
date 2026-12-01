@@ -109,6 +109,18 @@ async def ws_get_plan(hass, connection, msg):
     connection.send_result(msg["id"], coord.solver.plan())
 
 
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/play", vol.Optional("values", default={}): dict, vol.Optional("series", default={}): dict})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_play(hass, connection, msg):
+    # a playground run with the values and series the panel wants different; the plan it gives is never applied
+    coord = _coordinator(hass)
+    if coord is None or (plan := await coord.play(msg["values"], msg["series"])) is None:
+        connection.send_error(msg["id"], "not_ready", "ZenMaster plan not ready yet")
+        return
+    connection.send_result(msg["id"], plan)
+
+
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/subscribe_plan"})
 @websocket_api.require_admin
 @callback
@@ -461,5 +473,5 @@ def async_register_ws(hass: HomeAssistant) -> None:
     if hass.data.get(f"{DOMAIN}_ws"):
         return
     hass.data[f"{DOMAIN}_ws"] = True
-    for handler in (ws_get_schema, ws_get_plan, ws_get_history, ws_get_day, ws_price_auth, ws_consumer_action, ws_save_schema, ws_subentry_add, ws_subentry_update, ws_subentry_delete, ws_subscribe_plan, ws_zendure_pair):
+    for handler in (ws_get_schema, ws_get_plan, ws_play, ws_get_history, ws_get_day, ws_price_auth, ws_consumer_action, ws_save_schema, ws_subentry_add, ws_subentry_update, ws_subentry_delete, ws_subscribe_plan, ws_zendure_pair):
         websocket_api.async_register_command(hass, handler)

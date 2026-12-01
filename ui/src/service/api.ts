@@ -53,9 +53,14 @@ export interface SchemaBundle {
   version?: string;  // the integration's manifest version, shown on the Controls card
 }
 
+// a full plan as get_plan and play send it
+export type PlanReply = { slot: number | null; series: PlanSeries[]; explain?: Explain };
+
 export const api = {
   getSchema: () => call<SchemaBundle>('get_schema'),
-  getPlan: () => call<{ slot: number | null; series: PlanSeries[]; explain?: Explain }>('get_plan'),
+  getPlan: () => call<PlanReply>('get_plan'),
+  // a scenario on copies of the installation: values per id and attribute, series from index 12 on; nothing is applied
+  play: (values: Record<string, Record<string, unknown>>, series: Record<string, number[]>) => call<PlanReply>('play', { values, series }),
   getHistory: () => call<{ days: HistoryDay[] }>('get_history'),
   getDay: (day: string) => call<PlanSeries[]>('get_day', { day }),
   // The settings tab (distribution, price, zendure): one singleton edit at a time.
