@@ -32,7 +32,6 @@ export class ZmGroup extends LitElement {
   @property({ type: Boolean }) autoEdit = false;  // a row just added: open it and start editing right away
   @property() newType = '';  // add mode: an empty form that files a new subentry of this type on save
   @property({ attribute: false }) preset: Record<string, unknown> = {};  // what the tile presets (the appliance kind)
-  @property() newTitle = '';  // the name a consumer or solar group is filed under
   @property() subentry = '';  // the subentry the entry is saved and removed through, when it is not the entry itself (a device, a solar group)
 
   @state() private _editing = false;
@@ -120,11 +119,12 @@ export class ZmGroup extends LitElement {
   }
 
   private async _add() {
-    // a new entry: the form and the tile's preset go to the backend, which files it and answers with its subentry id
+    // a new entry: the form and the tile's preset go to the backend, which files it and answers with its subentry id; the name field is the title
     this._saving = true;
     this._result = null;
+    const { name, ...data } = { ...this.preset, ...this._draft };
     try {
-      const res = await api.addSubentry(this.newType, this.newTitle, { ...this.preset, ...this._draft });
+      const res = await api.addSubentry(this.newType, String(name ?? ''), data);
       this._result = res;
       if (res.ok) this.dispatchEvent(new CustomEvent('zm-added', { detail: res.subentry_id, bubbles: true, composed: true }));
     } catch (e: any) {

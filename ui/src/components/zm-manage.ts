@@ -141,11 +141,10 @@ export class ZmManage extends LitElement {
   }
 
   private _form(tile: any) {
-    // a device gets the name it keeps from its family and serial; a consumer and a solar group are named here
+    // a device gets the name it keeps from its family and serial; a consumer and a solar group are named in the form's own name field, with the proposed name filled in
     return html`
-      ${tile.group === 'device' ? nothing : html`<label class="fld">${t('ui.devices.name', 'Naam')}<div class="erow"><input .value=${this._name} @input=${(e: Event) => (this._name = (e.target as HTMLInputElement).value)} /></div></label>`}
       <zm-group .fields=${tile.fields} .config=${this.config} .hass=${this.hass} heading=${this._label(tile)} iconKey=${tile.icon ?? 'device'}
-        newType=${tile.type} .preset=${tile.data ?? {}} newTitle=${this._name} ?singleColumn=${tile.group !== 'device'} autoEdit
+        newType=${tile.type} .preset=${tile.group === 'device' ? tile.data ?? {} : { ...tile.data, name: this._name }} ?singleColumn=${tile.group !== 'device'} autoEdit
         @zm-added=${(e: CustomEvent) => { this._open(this.tab, e.detail); this.dispatchEvent(new CustomEvent('zm-saved', { bubbles: true, composed: true })); }}
         @zm-cancel=${() => this._open(this.tab, null)}></zm-group>`;
   }
