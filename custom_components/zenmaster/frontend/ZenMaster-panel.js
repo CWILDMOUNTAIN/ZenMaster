@@ -148,7 +148,7 @@ var Ua={},ja={};var Xa=function(){function t(t,e,i){var n=this;this._sleepAfterS
       input.zin, select.zin, .ro, ha-selector { width: 100%; }
       ha-selector { display: block; }
       input.zin, select.zin { background: var(--zm-card); color: var(--zm-text); border: 1px solid var(--zm-border); border-radius: 7px; font-family: var(--zm-font-body); font-weight: 700; font-size: var(--zm-fs-m); padding: 4px 9px; text-align: right; box-sizing: border-box; }
-      select.zin { text-align: left; }
+      select.zin, input.zin[type="text"], input.zin[type="password"] { text-align: left; }
       input.zin:focus, select.zin:focus { outline: none; border-color: var(--zm-primary); }
       .actionrow { grid-column: 1 / -1; display: flex; padding: 2px 0; }
       .ghostbtn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--zm-border); background: transparent; color: var(--zm-text-dim); border-radius: 999px; padding: 6px 13px; font-family: var(--zm-font-body); font-size: var(--zm-fs-s); font-weight: 800; }
