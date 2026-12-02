@@ -169,3 +169,16 @@ def test_play_gives_a_plan_and_writes_nothing(monkeypatch) -> None:
     plan = asyncio.run(coord.play({"ev": {"connected": False}}, {}))
     assert plan is not None and plan["slot"] == live.plan()["slot"]
     assert hass.out == []
+
+
+def test_track_takes_the_unit_from_a_state_that_comes_later(monkeypatch) -> None:
+    # a kW sensor without a state when it is tracked (its integration loads later): its first value still reads in watts
+    coord = Coordinator(fake_hass())
+    coord.hass.states = SimpleNamespace(get=lambda eid: None)
+    handlers = []
+    monkeypatch.setattr(coordinator_module, "ha_callback", lambda f: f)  # the HA stub's decorator is a dummy
+    monkeypatch.setattr(coordinator_module, "async_track_state_change_event", lambda hass, ids, handler: handlers.append(handler) or (lambda: None))
+    got = []
+    coord.track("sensor.solax_ac_power", got.append)
+    handlers[0](SimpleNamespace(data={"new_state": SimpleNamespace(state="2.5", attributes={"unit_of_measurement": "kW"})}))
+    assert got == [2500.0]
