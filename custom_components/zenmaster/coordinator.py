@@ -492,9 +492,6 @@ class Coordinator:
         # the coordinator owns every entity-event registration; parses the state to float (x factor) so the caller only implements the value handler.
         # Without a factor the unit decides: kW becomes watts, and a current is converted with the voltage that follows from the phase.
         # keep: for the life of the coordinator (the P1 meter); otherwise until the next rebuild, like the entries that ask for it.
-        if factor is None:
-            factor = watt_factor(self.hass.states.get(entity_id), phase)
-
         @ha_callback
         def handler(event: Event) -> None:
             new = event.data.get("new_state")
@@ -510,7 +507,7 @@ class Coordinator:
                 callback(new.state)
                 return
             try:
-                value = float(new.state) * factor
+                value = float(new.state) * (factor or watt_factor(new, phase))
             except (ValueError, TypeError):
                 return
             callback(value)
