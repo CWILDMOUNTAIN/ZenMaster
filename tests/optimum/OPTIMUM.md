@@ -29,8 +29,8 @@ All in `custom_components/zenmaster/`.
 
 | setting | where | value | meaning |
 |---|---|---|---|
-| `min_discharge` | `device.py`, per battery entity | 7.5 % | the least a battery runs at while discharging, as a percentage of its rated discharge power, never under `RANGE_MIN` (50 W) |
-| `min_charge` | `device.py`, per battery entity | 8 % | the same while charging |
+| `MIN_DISCHARGE` | `distribution.py` | 7.5 % | the least a battery runs at while discharging, as a percentage of its rated discharge power, never under `RANGE_MIN` (50 W) |
+| `MIN_CHARGE` | `distribution.py` | 8 % | the same while charging |
 | start rule | `distribution.py`, `distribute_power` | | a standing battery starts at its own minimum, and only when the excess the running set cannot carry is at least that minimum |
 | `STOP_MULTI` | `distribution.py` | 2 | stop threshold with several batteries running, in times a battery's own minimum; a battery running alone stops at 1x |
 | `RUN_MIN_S` | `distribution.py` | 150 s | a started battery runs at least this long before the stop rule may stop it |
@@ -127,13 +127,13 @@ Each step was measured with the three sets above. In order:
    batteries (1600 W at ~264 W and 800 W at ~135 W) ran together all night where the old 15 % threshold left one. Each battery
    only corrects a deviation of 10 W or more (`tests/replay/replay.py`, like the driver), so split over two the fleet sat 6 to 16 W
    too high for minutes: export 7.7 -> 10.5 Wh.
-7. **Grid search, 288 combinations** of `STOP_MULTI` (1.5, 2, 2.5, 3), `min_discharge` (5, 7.5, 10), `min_charge` (8, 10, 12),
+7. **Grid search, 288 combinations** of `STOP_MULTI` (1.5, 2, 2.5, 3), `MIN_DISCHARGE` (5, 7.5, 10), `MIN_CHARGE` (8, 10, 12),
    `RUN_MIN_S` (0, 60, 150, 300) and charge stop on/off, with the old count limit. None passed; 30 failed one check. The checks
    that failed most: `local-0813-cook` (217 times), `prod-0807` (192), `em-0824-clean` (141), `prod-0810` (132).
 8. **Charge stop back on, with its own count limit** `STOP_CHARGE` = 2, 4 or 10 x the rated power. 4 failed only
    `local-0815-night`. Even 10 does not bridge a 120 s cloud dip at ~200 W: a 2400 W battery 317 W under its threshold stops after
    ~76 s (calculated: 24000 / 317).
-9. **`min_discharge` 7.5 %** fixed `local-0815-night` (13.9 Wh) but failed `local-0813-cook` (74.3 Wh, p90 165 W).
+9. **`MIN_DISCHARGE` 7.5 %** fixed `local-0815-night` (13.9 Wh) but failed `local-0813-cook` (74.3 Wh, p90 165 W).
 10. **Discharge count limit `STOP_DISCHARGE`** (0.25, 1, 2, 3, 4 x the rated power):
 
     | | 0.25 | 1 | 2 | 3 | 4 |
@@ -171,8 +171,7 @@ python tests/optimum/optimum.py --grid --out my.jsonl --workers 4
 ```
 
 Edit `CURRENT` and `GRID` at the top of `optimum.py` to try other values. The script sets the module constants of
-`distribution.py` and every battery's `min_discharge` / `min_charge` per combination in its own process; it does not change
-the code. Each combination appends one json line to `--out`, so an interrupted grid resumes where it stopped. A combination
+`distribution.py` per combination in its own process; it does not change the code. Each combination appends one json line to `--out`, so an interrupted grid resumes where it stopped. A combination
 took about 30 s per worker in the search above.
 
 When a change is meant to improve the control, re-pin the replay benchmarks afterwards with

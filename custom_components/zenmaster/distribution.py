@@ -32,6 +32,8 @@ from .switch import HaSwitch
 _LOGGER = logging.getLogger(__name__)
 
 RANGE_MIN = 50  # minimal watts
+MIN_DISCHARGE = 7.5  # % of a device's rated discharge power: the least it runs at, under it the efficiency drops
+MIN_CHARGE = 8  # % of its rated charge power, the same for charging
 RUN_MIN_S = 150  # s a started device runs at least before the stop rule may stop it
 STOP_MULTI = 2  # with several devices running the stop threshold is this many times a device's own minimum, once when it runs alone
 STOP_CHARGE = 4  # the stop rule's count limit while charging, in times the rated power
@@ -484,7 +486,7 @@ class Distribution(EntityDevice):
         floors: dict[DistributionDevice, int] = {}  # the least each device runs at this way: its own percentage of its rating, never under RANGE_MIN
         rated = optimal = weight = 0
         for d in order:
-            floors[d] = int(max(RANGE_MIN, abs(d.power_profile[charging].power) * (d.min_charge if charging else d.min_discharge) // 100))
+            floors[d] = int(max(RANGE_MIN, abs(d.power_profile[charging].power) * (MIN_CHARGE if charging else MIN_DISCHARGE) // 100))
             if d.power_actual * sign > 0:
                 running.append(d)
                 p_max = abs(d.power_profile[charging].power)
