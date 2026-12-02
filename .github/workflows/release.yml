@@ -1,0 +1,31 @@
+name: Release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # the version from the tag, without its v, into the manifest
+      - name: Set the version
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          jq --arg v "$version" '.version = $v' custom_components/zenmaster/manifest.json > manifest.tmp
+          mv manifest.tmp custom_components/zenmaster/manifest.json
+
+      # the integration folder as the zip HACS installs
+      - name: Zip the integration
+        run: cd custom_components/zenmaster && zip -r ../../zenmaster.zip .
+
+      # the zip as an asset of this release
+      - name: Upload the zip
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "$GITHUB_REF_NAME" zenmaster.zip
