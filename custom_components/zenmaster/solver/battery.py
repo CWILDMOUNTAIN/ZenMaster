@@ -20,7 +20,6 @@ EPS_KW = 0.01  # below this an LP charge/discharge counts as zero
 AC_IN = 0.84  # of what a pack takes in over AC, this much comes back out
 DC_IN = 0.95  # of what a pack takes in from its own panels, this much comes back out
 WEAR_EUR = 0.03  # wear per kWh discharged, for a pack with the fleet's average wear
-POWER_SHARE = 0.95  # of its rated charge and discharge power, this much the plan counts on per quarter
 
 
 class BatteryUnit:
@@ -62,8 +61,8 @@ class BatteryUnit:
             return
 
         # its own limits, the last flow slot pinned to 0 because it is not SoC-coupled
-        self.out_max = POWER_SHARE * abs(x.power_profile[False].power) / 1000.0
-        self.charge.upper[0:h] = POWER_SHARE * abs(x.power_profile[True].power) / 1000.0
+        self.out_max = abs(x.power_profile[False].power) / 1000.0
+        self.charge.upper[0:h] = abs(x.power_profile[True].power) / 1000.0
         self.discharge.upper[0:h] = self.out_max
         self.dc_in.upper[0:h] = self.dc_out.upper[0:h] = self.solar
         self.charge.upper[h - 1] = self.discharge.upper[h - 1] = self.dc_in.upper[h - 1] = 0.0
