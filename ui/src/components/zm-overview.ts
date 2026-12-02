@@ -237,7 +237,7 @@ export class ZmOverview extends LitElement {
       const temp = this._optNum(e.temp);
       const offline = [0, 3].includes(Number(e.state ?? 0));  // CREATED or OFFLINE
       return {
-        id, name: e.name || id, model: e.model ?? '', eid: e.home_output ?? '', hasPack: kwhCap > 0,
+        id, name: e.name || id, model: e.family || e.model || '', eid: e.home_output ?? '', hasPack: kwhCap > 0,
         net, wattColor: net === 0 ? 'var(--zm-text-dim)' : load >= 0.97 ? '#e8645a' : load >= 0.85 ? '#f5a623' : '#13967d',
         socPct, dim: offline,
         kwhAvail: kwhCap > 0 ? kwhCap * socPct / 100 : null, kwhCap,
