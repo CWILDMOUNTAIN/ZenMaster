@@ -14,8 +14,8 @@ ROOT = Path(__file__).resolve().parents[2]
 TESTS = ROOT / "tests"
 
 # the settings and the values the grid tries; the first run of the search is in OPTIMUM.md
-CURRENT = {"STOP_MULTI": 2, "min_discharge": 7.5, "min_charge": 8, "RUN_MIN_S": 150, "STOP_CHARGE": 4, "STOP_DISCHARGE": 3}
-GRID = {"STOP_MULTI": [1.5, 2, 2.5, 3], "min_discharge": [5, 7.5, 10], "min_charge": [8, 10, 12], "RUN_MIN_S": [0, 60, 150, 300], "STOP_CHARGE": [4], "STOP_DISCHARGE": [3]}
+CURRENT = {"STOP_MULTI": 2, "MIN_DISCHARGE": 7.5, "MIN_CHARGE": 8, "RUN_MIN_S": 150, "STOP_CHARGE": 4, "STOP_DISCHARGE": 3}
+GRID = {"STOP_MULTI": [1.5, 2, 2.5, 3], "MIN_DISCHARGE": [5, 7.5, 10], "MIN_CHARGE": [8, 10, 12], "RUN_MIN_S": [0, 60, 150, 300], "STOP_CHARGE": [4], "STOP_DISCHARGE": [3]}
 SWEEP_MAX = 6  # switches a sweep case may make; the 800 W hover case is left out, the fleet's 50 W dead band makes it switch in every version
 SWEEP = ["dis 60/60", "dis 80/40", "dis 40/80", "chg 60/60", "chg 40/80", "hover 2400 dis", "hover 800 dis", "hover 2400 chg"]
 
@@ -31,21 +31,11 @@ def setup() -> None:
 
 
 def apply(settings: dict) -> None:
-    # the module constants the distribution reads per tick, and every device's minimums right after it is built
-    import custom_components.zenmaster.device as device_module
+    # the module constants the distribution reads per tick
     import custom_components.zenmaster.distribution as distribution_module
 
-    for key in ("STOP_MULTI", "RUN_MIN_S", "STOP_CHARGE", "STOP_DISCHARGE"):
-        setattr(distribution_module, key, settings[key])
-    cls = device_module.DistributionDevice
-    init = getattr(cls, "_optimum_init", cls.__init__)
-    cls._optimum_init = init
-
-    def patched(self, *args, **kwargs):
-        init(self, *args, **kwargs)
-        self.min_discharge, self.min_charge = settings["min_discharge"], settings["min_charge"]
-
-    cls.__init__ = patched
+    for key, value in settings.items():
+        setattr(distribution_module, key, value)
 
 
 def simulation() -> dict:

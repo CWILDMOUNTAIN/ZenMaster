@@ -167,8 +167,6 @@ class ZendureSolarFlow(ZendureDevice, DistributionDevice):
         HaNumber(self, "input_limit", "inputLimit", uom="W", minimum=0, maximum=800, mode=NumberMode.SLIDER)
         HaNumber(self, "charge_max_power", uom="W", minimum=0, maximum=800, mode=NumberMode.SLIDER, restore=True)
         HaNumber(self, "individual", uom="W", minimum=-10000, maximum=10000, on_changed=lambda _entity, _value: None)  # the setpoint of the individual mode, the integration's own: nothing goes to the device; power() holds it to the rated power
-        HaNumber(self, "min_discharge", uom="%", minimum=0, maximum=100, step=0.5, restore=True, on_changed=lambda _entity, _value: None).update_value(7.5)  # the integration's own, nothing goes to the device
-        HaNumber(self, "min_charge", uom="%", minimum=0, maximum=100, restore=True, on_changed=lambda _entity, _value: None).update_value(8)
 
         HaSensor(self, "home_input", "gridInputPower", uom="W", device_class="power", state_class="measurement", aggr=True)
         HaSensor(self, "home_output", "outputHomePower", uom="W", device_class="power", state_class="measurement", aggr=True)

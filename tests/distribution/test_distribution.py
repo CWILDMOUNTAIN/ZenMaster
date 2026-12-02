@@ -734,7 +734,7 @@ def test_a_standing_battery_starts_in_the_plan_order() -> None:
     dist.planning = dist.optimize = True
     dist.plan_rank = {False: {x: (0, -1.0)}, True: {}}
     dist.distribute_power(600, [x, y])
-    assert x.power_setpoint == int(2400 * x.min_discharge // 100) and y.power_setpoint == 0  # it starts at its own minimum
+    assert x.power_setpoint == int(2400 * distribution_module.MIN_DISCHARGE // 100) and y.power_setpoint == 0  # it starts at its own minimum
 
 
 def _individual(d1: FakeDevice, d2: FakeDevice) -> Distribution:
