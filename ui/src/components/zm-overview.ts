@@ -245,7 +245,7 @@ export class ZmOverview extends LitElement {
         solar: this._optNum(e.solar), temp, tempColor: temp != null && temp >= 58 ? '#e8645a' : temp != null && temp >= 50 ? '#f5a623' : 'var(--zm-text)',
         dot: offline ? CONN_COLOR[0] : Number(e.state) === 1 ? CONTROLLER_COLOR : Number(e.state) === 2 ? NOGRID_COLOR : CONN_COLOR[Number(e.connection ?? 1)], online: !offline, phase: this._phase(e.power_phase),
       };
-    }).sort((a, b) => PHASE_ORDER.indexOf(a.phase) - PHASE_ORDER.indexOf(b.phase));
+    }).sort((a, b) => a.model.localeCompare(b.model, undefined, { numeric: true }));
   }
 
   private _dtile(k: string, v: unknown, u = '', color = 'var(--zm-text)') {
