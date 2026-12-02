@@ -109,6 +109,8 @@ class DistributionDevice(EntityDevice):
         self.soc = 0.0
         self.soc_min = 10.0
         self.soc_max = 90.0
+        self.min_discharge = 7.5  # % of the rated discharge power: the least it runs at, under it the efficiency drops
+        self.min_charge = 8  # % of the rated charge power, the same for charging
         self.soc_limit = 0  # the device's own verdict: 1 = full, 2 = empty, 0 = neither
         self.solar = 0
         self.grid_off_power = 0  # W the off-grid socket draws; sits inside gridInputPower and is invisible to P1
@@ -198,6 +200,8 @@ class PolledDevice(DistributionDevice):
     def entity_create(self) -> None:
         # the entities every polled battery has; a brand creates its own and then calls this
         HaNumber(self, "individual", uom="W", minimum=-10000, maximum=10000, on_changed=lambda _entity, _value: None)  # the setpoint of the individual mode, the integration's own: nothing goes to the device
+        HaNumber(self, "min_discharge", uom="%", minimum=0, maximum=100, step=0.5, restore=True, on_changed=lambda _entity, _value: None).update_value(7.5)  # the integration's own, nothing goes to the device
+        HaNumber(self, "min_charge", uom="%", minimum=0, maximum=100, restore=True, on_changed=lambda _entity, _value: None).update_value(8)
 
         HaSensor(self, "home_input", uom="W", device_class="power", state_class="measurement", aggr=True)
         HaSensor(self, "home_output", uom="W", device_class="power", state_class="measurement", aggr=True)

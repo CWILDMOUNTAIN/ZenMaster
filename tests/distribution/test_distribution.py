@@ -323,7 +323,7 @@ def test_stray_device_is_stopped_again() -> None:
     dist = make_distribution([d1, d2])
     now = run(dist, 500, 1000.0, 5)
     assert d1.power_setpoint > 0 and d2.power_setpoint > 0
-    run(dist, 500, now, 5)  # two devices are too wide a set for 500 W: the emptiest one is stopped
+    run(dist, 500, now, 60)  # two devices are too wide a set for 500 W: the emptiest one sits under twice its minimum and is stopped once that has counted up
     assert d1.power_setpoint == 500 and d2.power_setpoint == 0
 
 
@@ -734,7 +734,7 @@ def test_a_standing_battery_starts_in_the_plan_order() -> None:
     dist.planning = dist.optimize = True
     dist.plan_rank = {False: {x: (0, -1.0)}, True: {}}
     dist.distribute_power(600, [x, y])
-    assert x.power_setpoint == distribution_module.RANGE_MIN and y.power_setpoint == 0
+    assert x.power_setpoint == int(2400 * x.min_discharge // 100) and y.power_setpoint == 0  # it starts at its own minimum
 
 
 def _individual(d1: FakeDevice, d2: FakeDevice) -> Distribution:
