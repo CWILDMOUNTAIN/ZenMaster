@@ -9,7 +9,7 @@ import pytest
 
 import custom_components.zenmaster.deye.inverter as inverter_module
 from custom_components.zenmaster.deye.driver import DeyeDriver
-from custom_components.zenmaster.deye.inverter import CHARGE_A, DISCHARGE_A, GRID_CHARGE, GRID_CHARGE_A, POWERS, RATED, SELL_POWER, SOCS, SOURCES, TOU, WORK_MODE
+from custom_components.zenmaster.deye.inverter import CHARGE_A, DISCHARGE_A, GRID_CHARGE, GRID_CHARGE_A, POWERS, RATED, SELL_POWER, SHUTDOWN_SOC, SOCS, SOURCES, TOU, WORK_MODE
 from custom_components.zenmaster.deye.logger import ModbusTcp, crc16
 from custom_components.zenmaster.device import DeviceState
 from custom_components.zenmaster.const import DistributionMode
@@ -235,8 +235,8 @@ def test_smart_charging_closes_the_discharge_and_hands_back(monkeypatch) -> None
 
 def test_individual_steers_the_battery_currents(monkeypatch) -> None:
     async def scenario() -> None:
-        # newer firmware: the Sell bit in every charge source, max sell power 1000 W, its own program powers 300 W (30 at the HV scale), rated 12 kW (120000 in 0.1 W); programs 4-6 refuse a write over Modbus
-        d, stick, _driver, _distribution = await start(monkeypatch, HV | {BMS_CHARGE_A: 100, BMS_DISCHARGE_A: 120, SELL_POWER: 100, RATED: 54464, RATED + 1: 1} | dict.fromkeys(SOURCES, 0x20) | dict.fromkeys(POWERS, 30))
+        # newer firmware: the Sell bit in every charge source, max sell power 1000 W, its own program powers 300 W (30 at the HV scale), rated 12 kW (120000 in 0.1 W), shutdown SOC 10 %; programs 4-6 refuse a write over Modbus
+        d, stick, _driver, _distribution = await start(monkeypatch, HV | {BMS_CHARGE_A: 100, BMS_DISCHARGE_A: 120, SELL_POWER: 100, RATED: 54464, RATED + 1: 1, SHUTDOWN_SOC: 10} | dict.fromkeys(SOURCES, 0x20) | dict.fromkeys(POWERS, 30))
         stick.refused = set(POWERS[3:])
         assert await wait_for(lambda: d.state == DeviceState.EXTERNAL and d.battery_voltage and d.charge_a)
 

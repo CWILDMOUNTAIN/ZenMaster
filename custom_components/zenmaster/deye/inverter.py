@@ -46,7 +46,8 @@ ZERO_EXPORT_CT, EXPORT_FIRST, TOU_WEEK = 2, 0, 0x00FF
 RATED = 0x0014  # the inverter's rated AC power, 0.1 W in two words, low word first
 ENERGY = (0x0202, 0x0218 - 0x0202)  # the battery charge and discharge, the grid import and export and the production, today and in total
 BMS = (0x00D4, 0x00DC - 0x00D4)  # the BMS: its charge and discharge current, then its max charge and discharge current (0x00DA, 0x00DB)
-SLOW = ((TEMP, 1), (WORK_MODE, 1), (CHARGE_A, 2), (RATED, 2), ENERGY, BMS)  # temperature, work mode, its own maximum charge and discharge current, its rated power, the energy counters, the BMS current limits
+SHUTDOWN_SOC = 0x0073  # the SOC at which the inverter stops discharging on its own
+SLOW = ((TEMP, 1), (WORK_MODE, 1), (CHARGE_A, 2), (RATED, 2), ENERGY, BMS, (SHUTDOWN_SOC, 1))  # temperature, work mode, its own maximum charge and discharge current, its rated power, the energy counters, the BMS current limits
 
 # the device type, as ha-solarman tells the families apart: only the three-phase hybrids of the deye_p3 profile are read and steered
 DEVICE = 0x0000
@@ -174,6 +175,7 @@ class DeyeInverter(DistributionDevice):
         for key in ("bms_charge_a", "bms_discharge_a", "bms_max_charge_a", "bms_max_discharge_a"):
             HaSensor(self, key, uom="A", device_class="current", state_class="measurement")
         HaSensor(self, "work_mode")
+        HaSensor(self, "soc_min", uom="%", state_class="measurement")  # the inverter's own shutdown SOC
         self.kwhsensor = HaSensor(self, "kwh", uom="kWh", device_class="energy", restore=True)
         HaSensor(self, "pv_today", uom="kWh", device_class="energy", state_class="total_increasing", precision=1)
         HaSensor(self, "pv_total", uom="kWh", device_class="energy", state_class="total_increasing", precision=1)
@@ -369,6 +371,8 @@ class DeyeInverter(DistributionDevice):
             self.entity_update("work_mode", r[WORK_MODE])
             for key, address in (("bms_charge_a", 0x00D4), ("bms_discharge_a", 0x00D5), ("bms_max_charge_a", 0x00DA), ("bms_max_discharge_a", 0x00DB)):
                 self.entity_update(key, r[address])
+            if self.entity_update("soc_min", r[SHUTDOWN_SOC]) and self.on_invalidate is not None:
+                self.on_invalidate()
 
         # its limits without its own settings: half the packs' Ah (Deye's advice for lithium) and what the BMS allows, at the battery voltage, never above its rated power
         if BMS[0] in r:
