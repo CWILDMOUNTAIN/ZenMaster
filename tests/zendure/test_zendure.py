@@ -644,3 +644,91 @@ def test_provision_fails_without_an_address_or_an_answer(monkeypatch) -> None:
         assert {"messageId": "1", "method": "getInfo"}.items() <= ble.written[-1].items()
 
     asyncio.run(scenario())
+
+
+def calibration_device(soc: float, days_ago: float = 31) -> tuple[ZendureSolarFlow, Distribution]:
+    # a 4 kWh device in the fleet on the local broker, soc_max 90, last full that many days ago
+    hass = fake_hass()
+    dist = Distribution(hass, "entry")
+    d = ZendureSolarFlow(hass, ZendureDriver(hass, "entry", [], dist), None, "SF2400_D9", {"prodkey": "gDa3tb", "device_id": "simdev", "sn": "AB3CD9"}, "SF2400 AC", 2400, -2400)
+    for e in (*d.entities.values(), *dist.entities.values()):
+        e.hass = None
+    d.mqtt, d.connection, d.on_invalidate = FakeMqtt(), ConnectionType.LOCAL, dist.on_invalidate
+    d.kwh, d.soc, d.soc_max, d.full_at = 4.0, soc, 90.0, time.time() - days_ago * 86400
+    dist.devices.append(d)
+    return d, dist
+
+
+def written(d: ZendureSolarFlow, key: str) -> list:
+    return [cmd["properties"][key] for _, cmd in d.mqtt.published if key in cmd.get("properties", {})]
+
+
+def test_calibrate_counts_the_days_from_24_to_30() -> None:
+    async def scenario() -> None:
+        d, _ = calibration_device(50.0)
+        # a minute into each day: nothing up to day 23, 1 on day 24, 7 on day 30 and after
+        for days, count in ((23, 0), (24, 1), (27, 4), (30, 7), (45, 7)):
+            d.full_at = time.time() - days * 86400 - 60
+            assert d.calibrate() == count, days
+        # no pack, or the recorder not read yet: not due
+        d.kwh = 0.0
+        assert d.calibrate() == 0
+        d.kwh, d.full_at = 4.0, None
+        assert d.calibrate() == 0
+        # a report of 100 % is the new last time it was full
+        d.full_at = 0.0
+        d.update_properties({"properties": {"electricLevel": 100}}, time.time())
+        assert d.calibrate() == 0
+        d.unload()
+
+    asyncio.run(scenario())
+
+
+def test_before_the_last_day_a_due_device_stays_in_the_fleet_above_80() -> None:
+    async def scenario() -> None:
+        # day 27 at 85 %: its own limit goes to 100 %, the charging is left to the plan
+        d, dist = calibration_device(85.0, days_ago=27.01)
+        d.calibration()
+        assert written(d, "socSet") == [1000] and d in dist.devices and d.allow_control and not d.calibrating and not written(d, "inputLimit")
+        d.unload()
+
+    asyncio.run(scenario())
+
+
+def test_a_due_device_raises_its_limit_and_leaves_the_fleet_above_80() -> None:
+    async def scenario() -> None:
+        d, dist = calibration_device(50.0)
+
+        # due under 80 %: its own limit to 100 %, the user's 90 % kept, still in the fleet and not steered here
+        d.calibration()
+        d.calibration()
+        assert written(d, "socSet") == [1000] and (d.soc_max, d.soc_max_user) == (100, 90)
+        assert d in dist.devices and d.allow_control and not written(d, "inputLimit")
+
+        # above 80 %: out of the fleet in memory only, and charging at its full power
+        d.soc = 85.0
+        d.calibration()
+        assert d not in dist.devices and not d.allow_control and d.subentry_data()["allow_control"]
+        assert written(d, "inputLimit") == [2400] and d.power_setpoint == -2400
+
+        # full: the user's limit back on the device, the device back in the fleet at rest
+        d.update_properties({"properties": {"electricLevel": 100}}, time.time())
+        d.calibration()
+        assert written(d, "socSet") == [1000, 900] and (d.soc_max, d.soc_max_user) == (90, 0)
+        assert d in dist.devices and d.allow_control and not d.calibrating
+        assert written(d, "inputLimit")[-1] == 0 and d.power_setpoint == 0 and d.state == DeviceState.EXTERNAL
+        d.unload()
+
+    asyncio.run(scenario())
+
+
+def test_a_device_the_user_keeps_out_of_the_fleet_is_not_calibrated() -> None:
+    async def scenario() -> None:
+        d, dist = calibration_device(85.0)
+        dist.devices.remove(d)
+        d.allow_control = False
+        d.calibration()
+        assert d.mqtt.published == [] and not d.calibrating and d.soc_max == 90
+        d.unload()
+
+    asyncio.run(scenario())

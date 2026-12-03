@@ -832,3 +832,60 @@ def test_phase_detection_finds_a_device_that_reports_late(monkeypatch) -> None: 
     dist, d1, _ = phase_fleet(monkeypatch, jumps)
     asyncio.run(dist.detect_phases())
     assert d1.power_phase is Phase.l2
+
+
+def _due(days: int) -> FakeDevice:
+    # a 4 kWh pack at 50 % that counts this many days towards its calibration: its own limit already at 100 %, as its device loop sets it
+    d = FakeDevice("due", 50.0, power=2400, kwh=4.0)
+    d.soc_max, d.calibrate = 100.0, lambda: days
+    return d
+
+
+FLAT = ([0.40] * 40 + [0.38] * 8 + [0.40] * 48, [0.0] * 96 + [0.40] * 96)  # buy with two hours 2 cent cheaper, a kWh in store worth 40 cent: a charge loses 5 cent per kWh
+
+
+def test_the_first_day_does_not_charge_at_a_flat_price() -> None:
+    # day 24: 2 cent per kWh does not cover the 5 cent a charge loses
+    due = _due(1)
+    dist = make_distribution([due])
+    _solve(dist, *FLAT)
+    assert sum(_series(_unit(dist, due).charge)) == pytest.approx(0.0, abs=1e-6)
+
+
+def test_the_last_day_charges_full_in_the_cheapest_quarters() -> None:
+    # day 30: 14 cent per kWh does, and the charge lands in the cheap hours; a battery that does not count gets no discount
+    due, rest = _due(7), FakeDevice("rest", 50.0, power=2400, kwh=4.0)
+    rest.soc_max = 100.0
+    dist = make_distribution([due, rest])
+    _solve(dist, *FLAT)
+    charge = _series(_unit(dist, due).charge)
+    assert max(_series(_unit(dist, due).soc)) == pytest.approx(1.0, abs=1e-6), "the due battery must reach 100 %"
+    assert sum(charge[:40]) + sum(charge[48:]) == pytest.approx(0.0, abs=1e-6), "it charges in the cheap quarters only"
+    assert sum(_series(_unit(dist, rest).charge)) == pytest.approx(0.0, abs=1e-6)
+
+
+def test_a_due_battery_fills_up_and_no_further() -> None:
+    # buying at 30 for a kWh worth 33 cent at the end only pays with the discount; the pack takes in the 2 kWh up to 100 % and no more
+    due = _due(7)
+    dist = make_distribution([due])
+    _solve(dist, [0.30] * 96, [0.33] * 192)
+    assert sum(_series(_unit(dist, due).charge)) * 0.25 * dist.solver_entry.ac_in == pytest.approx(2.0, abs=1e-6)
+
+
+def test_a_kwh_that_is_discharged_again_earns_no_discount() -> None:
+    # buying at 40 to sell at 44 cent loses on the round trip, and a kWh at the end is worth the 14 cent discount only: nothing is charged, what is in the pack is sold
+    due = _due(7)
+    dist = make_distribution([due])
+    _solve(dist, [0.40] * 96, [0.44] * 96 + [0.0] * 96)
+    assert sum(_series(_unit(dist, due).charge)) == pytest.approx(0.0, abs=1e-6)
+    assert sum(_series(_unit(dist, due).discharge)) > 0
+
+
+def test_a_battery_out_of_the_fleet_is_out_of_the_plan() -> None:
+    # charging at 5 cent to sell at 50 pays, but a device that left the fleet (calibrating, or an ACE) has no capacity in the plan
+    out = FakeDevice("out", 50.0, power=2400, kwh=4.0)
+    out.allow_control = False
+    dist = make_distribution([out])
+    _solve(dist, [0.05] * 96, [0.0] * 96 + [0.50] * 96)
+    u = _unit(dist, out)
+    assert sum(_series(u.charge)) + sum(_series(u.discharge)) == pytest.approx(0.0, abs=1e-6)

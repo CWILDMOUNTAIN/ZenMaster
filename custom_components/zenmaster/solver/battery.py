@@ -20,6 +20,7 @@ EPS_KW = 0.01  # below this an LP charge/discharge counts as zero
 AC_IN = 0.84  # of what a pack takes in over AC, this much comes back out
 DC_IN = 0.95  # of what a pack takes in from its own panels, this much comes back out
 WEAR_EUR = 0.03  # wear per kWh discharged, for a pack with the fleet's average wear
+CALIBRATE_EUR = 0.02  # discount per kWh in the pack at the end of the plan, for every day calibrate() counts
 
 
 class BatteryUnit:
@@ -45,7 +46,7 @@ class BatteryUnit:
 
     def prerun(self, h: int, meters: dict[str, np.ndarray], wear_mean: float, terminal: float) -> None:
         x = self.device
-        self.cap = x.kwh * (x.soc_max - x.soc_min) / 100 if x.state > DeviceState.OFFLINE else 0.0
+        self.cap = x.kwh * (x.soc_max - x.soc_min) / 100 if x.state > DeviceState.OFFLINE and x.allow_control else 0.0
         if self.gain != (gain := 0.25 / self.cap if self.cap else 0.0):
             self.gain = gain
             self.rebuild()
@@ -71,7 +72,8 @@ class BatteryUnit:
         start = max(0.0, x.kwh * (x.soc - x.soc_min) / 100 / self.cap)  # a reading under soc_min never forces a charge
         self.soc.lower[0] = self.soc.upper[0] = start
         self.soc.upper[1:h] = max(1.0, start)
-        self.soc.costs[h - 1] = -self.cap * terminal  # realizable terminal value = sell price (prevents buy-to-hoard)
+        # realizable terminal value = sell price (prevents buy-to-hoard); due for a calibration, a kWh still in the pack at the end is worth a discount more, one that is discharged again earns none
+        self.soc.costs[h - 1] = -self.cap * (terminal + CALIBRATE_EUR * x.calibrate())
 
         # a pack that has worked more than the fleet's average costs more per kWh, one that worked less costs less, so the plan turns to it later; the average stays WEAR_EUR
         self.discharge.costs[0:h] = WEAR_EUR * (1 + WEAR_BIAS * (x.wear / wear_mean - 1) if wear_mean else 1) * 0.25

@@ -144,6 +144,10 @@ class DistributionDevice(EntityDevice):
     def power_off(self) -> None:
         """Vendor contract: end the control mode; the device returns to its own behavior."""
 
+    def calibrate(self) -> int:
+        """Vendor contract: 0 while no calibration charge to 100 % is due, else a count of days that rises to the last day."""
+        return 0
+
     def set_state(self, state: DeviceState) -> None:
         if state != self.state:
             if self.on_invalidate and (self.state <= DeviceState.EXTERNAL or state <= DeviceState.EXTERNAL):
