@@ -6,14 +6,18 @@ import asyncio
 import json
 import logging
 import time
+from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
 import paho.mqtt.client as mqtt
 from aiohttp import ClientTimeout
 from homeassistant.components import persistent_notification
 from homeassistant.components.number import NumberMode
+from homeassistant.components.recorder import get_instance
+from homeassistant.components.recorder.statistics import statistics_during_period
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.util import dt as dt_util
 
 from ..binary_sensor import HaBinarySensor
 from ..config import FLEET, IDENTITY, ConfigField
@@ -37,6 +41,9 @@ HTTP_HEADER = {"content-type": "application/json; charset=UTF-8"}
 HTTP_TIMEOUT = ClientTimeout(total=1)
 OFFLINE_TIMEOUT = 2400.0  # some devices report in bursts with more than a minute of silence in between
 STREAM_TIMEOUT = 60.0  # zenSDK is polled every 2 s and BLE pushes continuously: this long without a report is a lost device, not a burst
+CALIBRATE_DAYS = 30  # days without 100 % from which the device is charged on to 100 % above CALIBRATE_SOC
+CALIBRATE_FROM = 23  # days without 100 % after which it counts: 1 on day 24, up to 7 from day CALIBRATE_DAYS on
+CALIBRATE_SOC = 80  # % above which a device on its last day leaves the fleet and charges on to 100 %
 
 # the smartMode a fleet mode wants with the off-grid socket on, per sign of the setpoint (charging, 0 W, delivering): 1 feeds the socket from the battery, 0 runs it through the grid side, None writes nothing
 SMART_MODE: dict[DistributionMode, tuple[int | None, int | None, int | None]] = {DistributionMode.OFF: (None, None, None), DistributionMode.MANUAL: (0, None, 1), DistributionMode.SMART: (1, 1, 1), DistributionMode.SMART_DISCHARGING: (1, 1, 1), DistributionMode.SMART_CHARGING: (0, 0, 0), DistributionMode.STORE_SOLAR: (0, 0, 0), DistributionMode.INDIVIDUAL: (0, None, 1)}
@@ -92,6 +99,9 @@ class ZendureSolarFlow(ZendureDevice, DistributionDevice):
         self.heat_state = False  # the reported heatState: while the pack heats, its input power is not counted as charged
         self.hems_state = False  # the reported hemsState: on a Hyper each write of it is a flash write, so it is only lowered when it is up
         self.smart_mode_wanted: int | None = None  # the smartMode the fleet mode last wanted: a write only on a change of it, so one flash write per change whatever the device reports
+        self.full_at: float | None = None  # the last time it was full; None until the recorder has been read
+        self.soc_max_user = 0.0  # the user's soc_max while a calibration holds the device's own limit at 100 %
+        self.calibrating = False  # out of the fleet and charging on to 100 %
         self.device_queue: asyncio.Queue[tuple[Command, Any]] = asyncio.Queue()
         self.device_task = asyncio.get_running_loop().create_task(self.device_loop())
 
@@ -101,7 +111,7 @@ class ZendureSolarFlow(ZendureDevice, DistributionDevice):
         self._ble_close()
 
     def subentry_data(self) -> dict[str, Any]:
-        return {**ZendureDevice.subentry_data(self), "batteries": self.battery_names, "allow_control": self.allow_control}
+        return {**ZendureDevice.subentry_data(self), "batteries": self.battery_names, "allow_control": self.allow_control or self.calibrating}
 
     # only created on the first report: which of these a device sends depends on its model and its wiring
     SENSORS: dict[str, tuple[type[HaEntity], str, dict[str, Any]]] = {
@@ -162,6 +172,7 @@ class ZendureSolarFlow(ZendureDevice, DistributionDevice):
         HaNumber(self, "soc_min", "minSoc", uom="%", minimum=0, maximum=100, factor=0.1, restore=True)
         HaNumber(self, "soc_max", "socSet", uom="%", minimum=0, maximum=100, factor=0.1, restore=True)
         HaSensor(self, "soc_limit", "socLimit", state_class="measurement")
+        self.soc_keep = HaSensor(self, "soc_max_user", uom="%", restore=True)
         # the device's own limits, for automations while the distribution is off; the range follows the app limits below
         HaNumber(self, "output_limit", "outputLimit", uom="W", minimum=0, maximum=800, mode=NumberMode.SLIDER)
         HaNumber(self, "input_limit", "inputLimit", uom="W", minimum=0, maximum=800, mode=NumberMode.SLIDER)
@@ -274,6 +285,50 @@ class ZendureSolarFlow(ZendureDevice, DistributionDevice):
         if self.state not in (DeviceState.OFFLINE, DeviceState.NOGRID):
             self.set_state(DeviceState.EXTERNAL)  # an offline device stays offline: it counts in no capacity until it reports again
 
+    def calibrate(self) -> int:
+        # 0 while it is not due: no pack, the recorder not read yet, or full less than 24 days ago
+        if not self.kwh or self.full_at is None:
+            return 0
+        return max(0, min(CALIBRATE_DAYS, int((time.time() - self.full_at) / 86400)) - CALIBRATE_FROM)
+
+    def full_read(self) -> float:
+        # the last day in the recorder on which the SoC reached 100 %, 0 when there is none; runs on the recorder's thread
+        soc = self.entities["soc"].entity_id
+        stats = statistics_during_period(self.hass, dt_util.now() - timedelta(days=CALIBRATE_DAYS), None, {soc}, "day", None, {"max"})
+        return max((row["start"] for row in stats.get(soc, []) if (row["max"] or 0) >= 100), default=0.0)
+
+    def soc_write(self, raw: int) -> None:
+        # the SoC limit to the device and into its knob: the device does not echo it
+        self.entity_write(self.entities["soc_max"], raw)
+        self.entities["soc_max"].update_value(raw)
+
+    def calibration(self) -> None:
+        if days := self.calibrate():
+            # the device's own limit to 100 %, the user's soc_max kept for after
+            if self.allow_control and not self.soc_max_user:
+                self.soc_keep.update_value(self.soc_max)
+                self.soc_write(1000)
+            # on the last day, above CALIBRATE_SOC: out of the fleet as an ACE is, in memory only
+            if self.allow_control and days == CALIBRATE_DAYS - CALIBRATE_FROM and self.soc > CALIBRATE_SOC:
+                self.allow_control, self.calibrating = False, True
+                self.driver.distribution.devices.remove(self)
+                self.on_invalidate()
+            # and charging on at its full power until it is full
+            if self.calibrating:
+                self.power(-self.charge_max_power, DistributionMode.INDIVIDUAL)
+            return
+
+        # done: the user's soc_max back on the device
+        if self.soc_max_user:
+            self.soc_write(int(self.soc_max_user * 10))
+            self.soc_keep.update_value(0)
+        # and the device back in the fleet, at rest
+        if self.calibrating:
+            self.allow_control, self.calibrating = True, False
+            self.driver.distribution.devices.append(self)
+            self.power_off()
+            self.on_invalidate()
+
     def update_properties(self, payload: dict, now: float) -> None:
         # update last update; only a report that carries data is a sign of life
         if payload.get("properties") or payload.get("packData"):
@@ -323,6 +378,8 @@ class ZendureSolarFlow(ZendureDevice, DistributionDevice):
                 self.smart_mode = v
             elif k in ["chargeLimit", "chargeMaxLimit"]:
                 self.entities["input_limit"].update_range(0, v)
+            elif k == "electricLevel" and v >= 100:
+                self.full_at = now
             elif k in ["minSoc", "socSet", "socLimit"]:
                 # reorder the devices based on capacity
                 if self.on_invalidate:
@@ -334,6 +391,11 @@ class ZendureSolarFlow(ZendureDevice, DistributionDevice):
     async def device_loop(self) -> None:
         timeout = 2
         state = self.state  # the status at the end of the previous round
+        # the last 100 % from the recorder, once; a read that fails leaves the calibration off and the loop running
+        try:
+            self.full_at = await get_instance(self.hass).async_add_executor_job(self.full_read)
+        except Exception:
+            _LOGGER.exception("calibration %s", self.device_id)
         while True:
             cmd = Command.TIMEOUT  # nothing taken off the queue yet this round
             try:
@@ -359,6 +421,9 @@ class ZendureSolarFlow(ZendureDevice, DistributionDevice):
                     if self.state in (DeviceState.OFFLINE, DeviceState.NOGRID) and state != DeviceState.CREATED:
                         persistent_notification.async_create(self.hass, f"{self.name}: {self.state.name.lower()} since {time.strftime('%H:%M')}", PANEL_TITLE, f"{DOMAIN}_grid_{self.sn}")
                     state = self.state
+
+                # due for a calibration or done with it, every round
+                self.calibration()
 
                 # then act on that state
                 match self.connection:
