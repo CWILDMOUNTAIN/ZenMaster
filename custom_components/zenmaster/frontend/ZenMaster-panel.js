@@ -288,11 +288,11 @@ var Ua={},ja={};var Xa=function(){function t(t,e,i){var n=this;this._sleepAfterS
           <div class="nm"><div class="n">${this._haName(t.label,n)}</div><div class="m">${r=this._consPhase(t.id),r?j`<span class="ph">${r}</span>`:Z}${t.sub}</div></div>
           <div class="w" style="color:${t.iconColor}">${t.powerW}<span class="u"> W</span></div>
           <div class="st" style="color:${t.statusColor}">${t.statusLabel}</div>
-          ${"plan"===this.view?j`<div class="dpop">${e.map(t=>this._dtile(t.k,t.v,t.u))}</div>`:Z}
+          ${"plan"===this.view?j`<div class="dpop">${e.map(t=>this._dtile(t.k,t.v,t.u))}${t.actions.length?this._acts(t):Z}</div>`:Z}
         </div>
-        ${"tiles"===this.view?j`<div class="lane tiles">${e.map(t=>this._dtile(t.k,t.v,t.u))}<div class="acts">${t.actions.map(e=>j`<button title=${$t(`action.${e.id}`,e.label)} ?disabled=${!e.enabled} @click=${()=>this._act(t.id,e.id)} style="width:70px;height:28px;padding:0;display:flex;align-items:center;justify-content:center;border:1.5px solid ${e.bd};background:${e.bg};color:${e.fg};border-radius:8px;cursor:${e.enabled?"pointer":"default"};opacity:${e.enabled?1:.32}">${this._actIcon(e)}</button>`)}</div></div>`:j`<div class="lane ${this._pd?"split":""}">${this._consLane(t)}</div>`}
+        ${"tiles"===this.view?j`<div class="lane tiles">${e.map(t=>this._dtile(t.k,t.v,t.u))}${this._acts(t)}</div>`:j`<div class="lane ${this._pd?"split":""}">${this._consLane(t)}</div>`}
         <div class="rsp"></div>
-      </div>`;var r}async _saveMaxKw(t){await this._run(async()=>{await Mt("edit","distribution",{max_kw:t}),this.dispatchEvent(new CustomEvent("zm-saved",{bubbles:!0,composed:!0}))})}_controls(t){const e=Object.values(de(this.config,"Distribution"))[0]??{},i=this._ent(e.mode),n=this._ent(e.manual_power),r=this._ent(e.setpoint_correction),o=t=>e=>this.hass?.callService?.("number","set_value",{entity_id:t,value:Number(e.target.value)}),a=this._playOn;return j`
+      </div>`;var r}_acts(t){return j`<div class="acts">${t.actions.map(e=>j`<button title=${$t(`action.${e.id}`,e.label)} ?disabled=${!e.enabled} @click=${()=>this._act(t.id,e.id)} style="width:70px;height:28px;padding:0;display:flex;align-items:center;justify-content:center;border:1.5px solid ${e.bd};background:${e.bg};color:${e.fg};border-radius:8px;cursor:${e.enabled?"pointer":"default"};opacity:${e.enabled?1:.32}">${this._actIcon(e)}</button>`)}</div>`}async _saveMaxKw(t){await this._run(async()=>{await Mt("edit","distribution",{max_kw:t}),this.dispatchEvent(new CustomEvent("zm-saved",{bubbles:!0,composed:!0}))})}_controls(t){const e=Object.values(de(this.config,"Distribution"))[0]??{},i=this._ent(e.mode),n=this._ent(e.manual_power),r=this._ent(e.setpoint_correction),o=t=>e=>this.hass?.callService?.("number","set_value",{entity_id:t,value:Number(e.target.value)}),a=this._playOn;return j`
       <div class="ctl ${t?"inline":""}">
         <div class="h"><span class="i"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"></path></svg></span>${$t("ui.devices.controls","Controls")}${"plan"===this.view?this._playCtl():Z}<span class="s">${this.version?`v${this.version}`:$t("ui.devices.steering","sturing")}</span></div>
         <div class="grid ${a?"off":""}">
@@ -396,9 +396,12 @@ var Ua={},ja={};var Xa=function(){function t(t,e,i){var n=this;this._sleepAfterS
       .bat { flex: none; width: 70px; height: 22px; margin-left: 10px; border: 1.5px solid var(--zm-text-faint); border-radius: 4px; padding: 2px; display: flex; position: relative; }
       .bat i { background: #1fb89a; border-radius: 2px; }
       .bat b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; color: var(--zm-text); text-shadow: 0 0 2px var(--zm-bg, #000); }
-      .st { flex: none; width: 70px; margin-left: 10px; text-align: right; font-family: var(--zm-font-body); font-size: var(--zm-fs-s); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .st { flex: none; width: 70px; margin-left: 10px; text-align: right; font-family: var(--zm-font-body); font-size: var(--zm-fs-s); font-weight: 700; line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
       .dpop { display: none; position: absolute; left: calc(100% + 8px); top: -8px; z-index: 30; gap: 5px; background: var(--zm-card); border: 1px solid var(--zm-border); border-radius: 14px; box-shadow: var(--zm-shadow); padding: 8px; }
       .lbl:hover .dpop { display: flex; }
+      /* the gap between the name block and the flyout belongs to the flyout, so it stays while the pointer crosses over to its buttons */
+      .dpop::before { content: ''; position: absolute; left: -9px; top: 0; bottom: 0; width: 9px; }
+      .dpop .acts { align-items: center; padding-right: 0; }
       .lane { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 1px; border-left: 1px solid var(--zm-border); }
       .lane > i, .half > i { flex: 1 1 0; min-width: 0; border-radius: 2px; }
       /* with play on a lane is two halves: the real plan above the hairline, the scenario under it */

@@ -179,9 +179,12 @@ export class ZmOverview extends LitElement {
       .bat { flex: none; width: 70px; height: 22px; margin-left: 10px; border: 1.5px solid var(--zm-text-faint); border-radius: 4px; padding: 2px; display: flex; position: relative; }
       .bat i { background: #1fb89a; border-radius: 2px; }
       .bat b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; color: var(--zm-text); text-shadow: 0 0 2px var(--zm-bg, #000); }
-      .st { flex: none; width: 70px; margin-left: 10px; text-align: right; font-family: var(--zm-font-body); font-size: var(--zm-fs-s); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .st { flex: none; width: 70px; margin-left: 10px; text-align: right; font-family: var(--zm-font-body); font-size: var(--zm-fs-s); font-weight: 700; line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
       .dpop { display: none; position: absolute; left: calc(100% + 8px); top: -8px; z-index: 30; gap: 5px; background: var(--zm-card); border: 1px solid var(--zm-border); border-radius: 14px; box-shadow: var(--zm-shadow); padding: 8px; }
       .lbl:hover .dpop { display: flex; }
+      /* the gap between the name block and the flyout belongs to the flyout, so it stays while the pointer crosses over to its buttons */
+      .dpop::before { content: ''; position: absolute; left: -9px; top: 0; bottom: 0; width: 9px; }
+      .dpop .acts { align-items: center; padding-right: 0; }
       .lane { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 1px; border-left: 1px solid var(--zm-border); }
       .lane > i, .half > i { flex: 1 1 0; min-width: 0; border-radius: 2px; }
       /* with play on a lane is two halves: the real plan above the hairline, the scenario under it */
@@ -359,13 +362,18 @@ export class ZmOverview extends LitElement {
           <div class="nm"><div class="n">${this._haName(c.label, eid)}</div><div class="m">${(ph => ph ? html`<span class="ph">${ph}</span>` : nothing)(this._consPhase(c.id))}${c.sub}</div></div>
           <div class="w" style="color:${c.iconColor}">${c.powerW}<span class="u"> W</span></div>
           <div class="st" style="color:${c.statusColor}">${c.statusLabel}</div>
-          ${this.view === 'plan' ? html`<div class="dpop">${tiles.map((x: any) => this._dtile(x.k, x.v, x.u))}</div>` : nothing}
+          ${this.view === 'plan' ? html`<div class="dpop">${tiles.map((x: any) => this._dtile(x.k, x.v, x.u))}${c.actions.length ? this._acts(c) : nothing}</div>` : nothing}
         </div>
         ${this.view === 'tiles'
-          ? html`<div class="lane tiles">${tiles.map((x: any) => this._dtile(x.k, x.v, x.u))}<div class="acts">${c.actions.map((a: any) => html`<button title=${t(`action.${a.id}`, a.label)} ?disabled=${!a.enabled} @click=${() => this._act(c.id, a.id)} style="width:70px;height:28px;padding:0;display:flex;align-items:center;justify-content:center;border:1.5px solid ${a.bd};background:${a.bg};color:${a.fg};border-radius:8px;cursor:${a.enabled ? 'pointer' : 'default'};opacity:${a.enabled ? 1 : 0.32}">${this._actIcon(a)}</button>`)}</div></div>`
+          ? html`<div class="lane tiles">${tiles.map((x: any) => this._dtile(x.k, x.v, x.u))}${this._acts(c)}</div>`
           : html`<div class="lane ${this._pd ? 'split' : ''}">${this._consLane(c)}</div>`}
         <div class="rsp"></div>
       </div>`;
+  }
+
+  // a consumer's control buttons, in its tiles lane and in its flyout
+  private _acts(c: any) {
+    return html`<div class="acts">${c.actions.map((a: any) => html`<button title=${t(`action.${a.id}`, a.label)} ?disabled=${!a.enabled} @click=${() => this._act(c.id, a.id)} style="width:70px;height:28px;padding:0;display:flex;align-items:center;justify-content:center;border:1.5px solid ${a.bd};background:${a.bg};color:${a.fg};border-radius:8px;cursor:${a.enabled ? 'pointer' : 'default'};opacity:${a.enabled ? 1 : 0.32}">${this._actIcon(a)}</button>`)}</div>`;
   }
 
   private async _saveMaxKw(v: number) {
