@@ -36,6 +36,7 @@ class Appliance(SolverEntry, ConsumerDevice):
         ConfigField("kind", {"select": {"options": [{"value": "dishwasher", "label": "Vaatwasser"}, {"value": "dryer", "label": "Droger"}, {"value": "washingmachine", "label": "Wasmachine"}, {"value": "custom", "label": "Overig"}]}}, cast=str, readonly=True),
         ConfigField("armed", {"boolean": {}}, cast=bool, hidden=True),
         ConfigField("armed_at", {"number": {}}, cast=float, required=False, hidden=True),
+        ConfigField("declined", {"boolean": {}}, cast=bool, required=False, hidden=True),
         ConfigField("switch_type", {"select": {"options": [{"value": "plug", "label": "Stekker"}, {"value": "pause", "label": "Pauze/hervat"}, {"value": "remote", "label": "Starten op afstand"}, {"value": "automation", "label": "Automation"}]}}, cast=str, section_key="link"),
         ConfigField("switch_entity", {"entity": {}}, cast=str, section_key="link", visible_when={"switch_type": ["plug", "pause", "remote"]}),
         ConfigField("pause_entity", {"entity": {"domain": "button"}}, cast=str, required=False, section_key="link", visible_when={"switch_type": ["pause", "remote"]}),
@@ -71,6 +72,7 @@ class Appliance(SolverEntry, ConsumerDevice):
         self.latest_start_time = ""
         self.armed = False
         self.armed_at = 0.0  # when the arming happened; without a fixed time it sets the deadline, so it must survive a restart
+        self.declined = False  # the waiting program was stopped, skipped or never started: not armed again until the appliance leaves its waiting state
         self.phase = Phase.all
         self._profile = None  # learned per-slot kW cycle profile (None -> flat power_rating)
         self._last_cal: datetime | None = None
@@ -138,8 +140,13 @@ class Appliance(SolverEntry, ConsumerDevice):
         lp.track(self.status_entity, self.on_status, raw=True)
 
     def on_status(self, state: str) -> None:
+        # a declined program is forgotten once the appliance leaves its waiting state; unavailable says nothing
+        if self.declined and state not in ("pause" if self.switch_type == "pause" else "on", "unavailable", "unknown"):
+            self.declined = False
+            if self.on_action is not None:
+                self.hass.async_create_task(self.on_action(self, "armed"))
         # the appliance waits in pause or with remote start allowed: armed and planned at once, so the user sees it now
-        if self.switch_type not in ("pause", "remote") or not self.manage or self.armed or self.busy or state != ("pause" if self.switch_type == "pause" else "on"):
+        if self.switch_type not in ("pause", "remote") or not self.manage or self.armed or self.busy or self.declined or state != ("pause" if self.switch_type == "pause" else "on"):
             return
         self.armed, self.armed_at, self.status = True, time.time(), EntryStatus.armed
         if self.on_action is not None:
@@ -222,7 +229,7 @@ class Appliance(SolverEntry, ConsumerDevice):
                 self.status = EntryStatus.none
 
         # pause/resume: a program the appliance holds in pause is armed, as a witnessed start would be; remote start: a program waiting with remote start allowed
-        if self.switch_type in ("pause", "remote") and self.manage and not self.armed and not self.busy and (s := lp.hass.states.get(self.status_entity) if self.status_entity and lp.hass is not None else None) is not None and s.state == ("pause" if self.switch_type == "pause" else "on"):
+        if self.switch_type in ("pause", "remote") and self.manage and not self.armed and not self.busy and not self.declined and (s := lp.hass.states.get(self.status_entity) if self.status_entity and lp.hass is not None else None) is not None and s.state == ("pause" if self.switch_type == "pause" else "on"):
             self.armed, self.armed_at, self.status = True, time.time(), EntryStatus.armed
 
         # armed without its status, as after a restart where the status starts at none: show it as armed again
@@ -234,26 +241,34 @@ class Appliance(SolverEntry, ConsumerDevice):
         if self.armed:
             profile = self.cycle()
             slot = time_to_slot(self.latest_start_time) if self.latest_start_time else None
+            # the moment of arming sets the deadline, so one that has passed can be told from one still ahead
+            armed = datetime.fromtimestamp(self.armed_at, tz=now.tzinfo) if self.armed_at else now
+            mins = armed.hour * 60 + armed.minute
             if slot is not None:
-                # started by then, so finished a cycle later: place_block wants the slots it must be finished in
-                latest = ((slot - (now.hour * 60 + now.minute) // 15) % 96 or 96) + len(profile)  # wall-clock slot -> slots from now
-                rule = "start_time"
+                # started by the first time that start time comes by after the arming, so finished a cycle later
+                due = int(armed.timestamp()) // 900 + ((slot - mins // 15) % 96 or 96) + len(profile)  # wall-clock slot -> quarters since the epoch
+                deadline, rule = datetime.fromtimestamp(due * 900, tz=now.tzinfo), "start_time"
+                latest = max(len(profile), due - int(now.timestamp()) // 900)  # place_block wants slots to be finished in
             else:
-                # no fixed time: the moment of arming sets the deadline. In the evening the cycle must be done by
+                # no fixed time: in the evening the cycle must be done by
                 # 08:00; during the day within four hours and never past 17:00, so it cannot run into cooking.
-                armed = datetime.fromtimestamp(self.armed_at, tz=now.tzinfo) if self.armed_at else now
-                mins = armed.hour * 60 + armed.minute
                 if mins >= _EVENING_MIN or mins < _MORNING_MIN:
                     day = armed + timedelta(days=1) if mins >= _EVENING_MIN else armed
                     deadline, rule = day.replace(hour=8, minute=0, second=0, microsecond=0), "evening"
                 else:
                     deadline, rule = min(armed + timedelta(hours=4), armed.replace(hour=17, minute=0, second=0, microsecond=0)), "day"
                 latest = max(len(profile), int((deadline - now).total_seconds() // 900))  # place_block wants slots to be finished in
-            start, price, skipped = lp.place_block(self.phase, profile, latest)
-            if start is not None:
-                self.data.data[12 + start : 12 + start + len(profile)] = profile
-            # the cheapest window before the deadline, and the cheaper ones a full phase ruled out
-            lp.reasons[self.data.id] = [{"at": 12 + (start or 0), "code": "appliance_window" if start is not None else "appliance_no_window", "v": {"price": round(float(price), 4), "deadline": int(now.timestamp()) // 900 * 900 + 900 * latest, "rule": rule, "skipped": int(skipped)}}]
+            # past the deadline and a full cycle after the arming without drawing: it will not start any more, so it is let go
+            if not self.busy and now > max(deadline, armed + timedelta(minutes=15 * len(profile))):
+                self.armed, self.declined, self.status = False, True, EntryStatus.aborted
+                if self.on_action is not None:
+                    self.hass.async_create_task(self.on_action(self, "armed"))
+            else:
+                start, price, skipped = lp.place_block(self.phase, profile, latest)
+                if start is not None:
+                    self.data.data[12 + start : 12 + start + len(profile)] = profile
+                # the cheapest window before the deadline, and the cheaper ones a full phase ruled out
+                lp.reasons[self.data.id] = [{"at": 12 + (start or 0), "code": "appliance_window" if start is not None else "appliance_no_window", "v": {"price": round(float(price), 4), "deadline": int(now.timestamp()) // 900 * 900 + 900 * latest, "rule": rule, "skipped": int(skipped)}}]
         # the plan wants it on now: keep asking until the appliance actually draws, so a command lost while the
         # switch was unavailable is simply sent again. busy follows the measurement, in on_power.
         self._start = self.manage and self.armed and not self.busy and self.data.data[12] > 0 and (switch == "off" or self.switch_type in ("pause", "remote") or not self._switched)
@@ -275,6 +290,7 @@ class Appliance(SolverEntry, ConsumerDevice):
         elif action == "stop":
             self.armed = False
             self.busy = False
+            self.declined = True
             self.status = EntryStatus.aborted
             if self._switched:
                 await self._switch(hass, False)
@@ -282,6 +298,7 @@ class Appliance(SolverEntry, ConsumerDevice):
             # armed by an automation or by hand: it waits for its window, so it is not busy; a plug is cut and a pause/resume appliance paused, else it runs on
             self.armed = True
             self.busy = False
+            self.declined = False
             self.armed_at = time.time()
             self.status = EntryStatus.armed
             if self.switch_type in ("plug", "pause") and self._switched:
@@ -289,6 +306,7 @@ class Appliance(SolverEntry, ConsumerDevice):
         elif action == "skip":
             self.armed = False
             self.busy = False
+            self.declined = True
             self.status = EntryStatus.none
         elif action in ("arm_off", "arm_on"):
             self.manage = action == "arm_on"  # the override itself: status and release follow from the setter

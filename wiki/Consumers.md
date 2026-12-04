@@ -23,7 +23,7 @@ An appliance is armed when it starts drawing power after a rest. The switch type
 |---|---|---|---|
 | **Plug** | The smart plug is switched off | The plug is switched on | The appliance has to resume after a power cut |
 | **Pause/resume** | The appliance's own pause button is pressed | Its resume button is pressed | For example Miele, or Home Connect washers and dryers |
-| **Remote start** | Armed when its remote start allowed sensor turns on | Its start button is pressed | A cycle that already runs cannot be held, so a start without a plan is only shown as running |
+| **Remote start** | Armed when its remote start allowed sensor turns on | Its start button is pressed | A cycle that already runs cannot be held, so a start without a plan is only shown as running. A program you stop or skip is not armed again until remote start goes off, see [Appliances and EV](https://github.com/FireSon/ZenMaster/wiki/Appliances-and-EV) |
 | **Automation** | Nothing is switched | Nothing is switched | ZenMaster only publishes the status on `sensor.<appliance>_state` |
 
 ### Automation switch type
