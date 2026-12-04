@@ -71,15 +71,7 @@ Prices come from Zonneplan, Tibber, Frank Energie, EnergyCharts or NextEnergy, o
 
 Manual installation and the first setup step by step: [Installation](https://github.com/FireSon/ZenMaster/wiki/Installation).
 
-## Documentation
-
-| Getting started | Devices | How it calculates |
-|---|---|---|
-| [Installation](https://github.com/FireSon/ZenMaster/wiki/Installation) | [Zendure](https://github.com/FireSon/ZenMaster/wiki/Zendure) | [The planner](https://github.com/FireSon/ZenMaster/wiki/The-Planner) |
-| [The panel](https://github.com/FireSon/ZenMaster/wiki/The-Panel) | [Deye](https://github.com/FireSon/ZenMaster/wiki/Deye) | [Battery model](https://github.com/FireSon/ZenMaster/wiki/Battery-Model) |
-| [FAQ](https://github.com/FireSon/ZenMaster/wiki/FAQ) | [Experimental brands](https://github.com/FireSon/ZenMaster/wiki/Experimental-Brands) | [House model](https://github.com/FireSon/ZenMaster/wiki/House-Model) |
-| [Playground](https://github.com/FireSon/ZenMaster/wiki/Playground) | [Consumers](https://github.com/FireSon/ZenMaster/wiki/Consumers) | [Price model](https://github.com/FireSon/ZenMaster/wiki/Price-Model) |
-| [Contributing and testing](https://github.com/FireSon/ZenMaster/wiki/Contributing-and-Testing) | | [Recorder](https://github.com/FireSon/ZenMaster/wiki/Recorder) |
+Full documentation: [wiki](https://github.com/FireSon/ZenMaster/wiki).
 
 ## Support
 
