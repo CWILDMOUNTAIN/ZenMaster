@@ -409,6 +409,7 @@ def _planned_now(d: Appliance, h: _Hass):
     d._profile = [0.5] * 4
     now = datetime.now().astimezone()
     d._last_cal = now
+    d.armed_at = now.timestamp()  # armed at this moment, not on the test clock of on_power: a deadline long past lets the cycle go
     return SimpleNamespace(hass=h, price_buy=SimpleNamespace(data=[0.2] * 250), settle=12, globals={}, reasons={}, place_block=lambda *a: (0, 0.0, 0)), now
 
 
@@ -494,3 +495,108 @@ def test_the_program_duration_sets_the_cycle_length() -> None:
         assert len(d.cycle()) == length
     h.states = SimpleNamespace(get=lambda eid: SimpleNamespace(state="1.0", attributes={"unit_of_measurement": "h"}))
     assert d.cycle()[0] == 1.0 and d.cycle()[-1] == 0.5, "de niveaus blijven, alleen de lengte verandert"
+
+
+def _remote() -> tuple[Appliance, _Hass]:
+    # a remote start appliance whose remote start allowed sensor reads on
+    d, h = _dw()
+    d.switch_type, d.switch_entity, d.status_entity = "remote", "button.dw_start", "binary_sensor.dw_remote_start_allowed"
+    h.states = SimpleNamespace(get=lambda eid: SimpleNamespace(state="on"))
+    return d, h
+
+
+def test_a_stopped_or_skipped_program_is_not_armed_again() -> None:
+    # remote start stays allowed after Stop or Skip: the program is declined, so neither the status nor the next solve arms it again
+    for action in ("stop", "skip"):
+        d, h = _remote()
+        lp, now = _planned_now(d, h)
+        d.on_status("on")
+        assert d.armed is True
+        asyncio.run(d.command(h, action))
+        d.on_status("on")
+        asyncio.run(d.entry_prerun(lp, now))
+        asyncio.run(d.entry_apply(lp))
+        assert d.armed is False and d.declined is True and h.turned_off == [], action
+
+
+def test_the_declined_program_is_forgotten_when_the_appliance_leaves_its_waiting_state() -> None:
+    # unavailable says nothing, so the program stays declined; remote start off ends it and the next program is armed again
+    d, h = _remote()
+    d.on_status("on")
+    asyncio.run(d.command(h, "skip"))
+    d.on_status("unavailable")
+    d.on_status("on")
+    assert d.declined is True and d.armed is False
+    d.on_status("off")
+    d.on_status("on")
+    assert d.declined is False and d.armed is True
+
+
+def test_arming_by_hand_ends_the_declining() -> None:
+    d, h = _remote()
+    d.on_status("on")
+    asyncio.run(d.command(h, "stop"))
+    asyncio.run(d.command(h, "arm"))
+    assert d.declined is False and d.armed is True
+
+
+def test_the_declining_survives_a_restart() -> None:
+    # remote start is still allowed after a restart: lose the flag and the declined program is armed again
+    from custom_components.zenmaster.config import Config
+
+    d, _ = _dw()
+    d.id, d.declined = "vaatwasser", True
+    payload = {}
+    Config().serialize(d, "vaatwasser", payload)
+    back, _ = _dw()
+    back.id = "vaatwasser"
+    Config().deserialize_poly([back], "vaatwasser", payload["vaatwasser"])
+    assert back.declined is True and {f.id: f for f in Appliance.CONFIG}["declined"].hidden
+
+
+def _later(armed: str, now: str, start_time: str = "", busy: bool = False) -> tuple[Appliance, int | None]:
+    # armed at one moment, one prerun at a later one: the appliance and the deadline place_block was given, None when nothing was placed
+    from datetime import datetime
+
+    import numpy as np
+
+    seen = {}
+    d, _ = _dw()
+    d.data = SimpleNamespace(id="appliance_power", data=np.zeros(204))
+    d._profile = [0.5] * 6
+    d.armed, d.busy, d._last_cal, d.latest_start_time = True, busy, datetime.now(), start_time
+    d.armed_at = datetime.fromisoformat(f"2026-08-30T{armed}+02:00").timestamp()
+    lp = SimpleNamespace(hass=None, price_buy=SimpleNamespace(data=[0.2] * 250), settle=12, globals={}, place_block=lambda phase, profile, latest: (seen.setdefault("latest", latest), 0.0, 0), reasons={})
+    asyncio.run(d.entry_prerun(lp, datetime.fromisoformat(f"2026-08-30T{now}+02:00")))
+    return d, seen.get("latest")
+
+
+def test_past_its_deadline_without_power_the_cycle_is_let_go() -> None:
+    # armed at 10:00, due at 14:00: placed until then, let go and declined after it
+    d, latest = _later("10:00", "13:59")
+    assert d.armed is True and latest == 6
+    d, latest = _later("10:00", "14:01")
+    assert d.armed is False and d.declined is True and d.status.name == "aborted" and latest is None and not d.data.data.any()
+
+
+def test_a_cycle_armed_just_before_its_deadline_gets_its_own_length() -> None:
+    # armed at 16:59, due at 17:00: it starts at once and has the six quarters of its cycle to show power
+    d, latest = _later("16:59", "17:05")
+    assert d.armed is True and latest == 6
+    d, latest = _later("16:59", "18:30")
+    assert d.armed is False and d.status.name == "aborted"
+
+
+def test_a_cycle_that_runs_is_never_let_go() -> None:
+    d, latest = _later("10:00", "15:00", busy=True)
+    assert d.armed is True and d.declined is False
+
+
+def test_a_latest_start_time_counts_from_the_arming() -> None:
+    # armed at 20:00 with a start by 22:00: finished by 23:30, and let go after it instead of moving to the next day
+    d, latest = _later("20:00", "20:00", start_time="22:00")
+    assert latest == 14
+    d, latest = _later("20:00", "23:15", start_time="22:00")
+    assert d.armed is True and latest == 6
+    d, latest = _later("20:00", "23:31", start_time="22:00")
+    assert d.armed is False and d.declined is True and d.status.name == "aborted"

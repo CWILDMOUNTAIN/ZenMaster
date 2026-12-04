@@ -37,9 +37,15 @@ When the appliance offers a duration sensor (device class duration, unit d, h, m
 
 | Situation | The cycle must be finished |
 |---|---|
-| Latest start time set | By that start time plus the cycle length |
+| Latest start time set | By the first time that start time comes by after the arming, plus the cycle length |
 | Armed at or after 17:00, or before 08:00 | By 08:00 |
 | Armed during the day | Within 4 hours of arming, and never after 17:00 |
+
+A deadline that cannot be met any more starts the cycle at once. An armed cycle that still draws no power after its deadline, and at least one cycle length after the arming, is let go: the status goes to `aborted` and the program counts as declined. This happens, for example, when the appliance is offline and its start button cannot be pressed.
+
+### A declined program
+
+With pause/resume and remote start the appliance's own status arms the cycle. A program you stop or skip, or one that was let go at its deadline, is declined: it is not armed again while the appliance stays in that waiting state. The declining ends when the status changes to something else (remote start off, the pause over) or when you arm it by hand; `unavailable` and `unknown` leave it as it is. It survives a restart of Home Assistant.
 
 ### Placement
 
