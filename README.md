@@ -30,19 +30,9 @@ ZenMaster is a Home Assistant integration that plans and steers a home battery f
 
 ## How it works
 
-```mermaid
-flowchart LR
-    P[Dynamic prices<br/>and price model] --> S
-    F[Solar forecast<br/>Open-Meteo] --> S
-    B[Base load<br/>per phase] --> S
-    R[(Recorder history)] -->|calibrations| S
-    S{{LP over 48 h<br/>every quarter hour}} --> D[Batteries]
-    S --> H[Heat pump and boiler]
-    S --> A[Appliances and EV]
-    D -.->|power, SoC| R
-    H -.-> R
-    A -.-> R
-```
+<p align="center">
+  <img src="https://raw.githubusercontent.com/FireSon/ZenMaster/main/docs/how-it-works.png" alt="How ZenMaster works: prices, solar forecast, base load and recorder history feed one plan every quarter hour, which steers the batteries, the heat pump and boiler, and the appliances and EV" width="900">
+</p>
 
 Each quarter hour ZenMaster collects the prices, the solar forecast and the expected base load, solves one plan for all devices and sends the setpoints. Between two plans a real-time controller divides the fleet setpoint over the batteries and guards the phase limits. The models behind it calibrate themselves from the Home Assistant recorder. [Read more](https://github.com/FireSon/ZenMaster/wiki/The-Planner)
 
