@@ -556,10 +556,9 @@ var Ua={},ja={};var Xa=function(){function t(t,e,i){var n=this;this._sleepAfterS
       </div>`}render(){const t="dark"===this._theme,e=this.embedded?Pt:"/ui",i=Object.values(de(this._config,"Distribution"))[0]?.optimize,n=i?"on"===this.hass?.states?.[i]?.state:this._optimizing,r=this._d?function(t,e,i){const n=t.NOW,r=t.consumers.reduce((t,e)=>t+e.power[n],0);let o=t.grid_buy[n]-t.grid_sell[n],a=t.discharge[n]-t.charge[n],s=r,l=[],u=[],c=t.solar[n],h=t.cij.comp.save;const d=t=>ae(e,t);if(e&&i){const t=i.distribution??{},n=d(t.grid_import),r=d(t.grid_export);null==n&&null==r||(o=((n??0)-(r??0))/1e3);const p=[d(t.grid_l1),d(t.grid_l2),d(t.grid_l3)];p.every(t=>null!=t)&&(l=p.map(t=>Yt(t,0)));const f=d(t.discharge_power),g=d(t.charge_power);null==f&&null==g||(a=((f??0)-(g??0))/1e3);const m=(i.consumers??[]).map(t=>he(e,t.power_entity)).filter(t=>Number.isFinite(t));m.length&&(s=m.reduce((t,e)=>t+e,0)/1e3);const v=[...new Set((i.solar_panels??[]).map(t=>t.power_entity).filter(Boolean))];if(v.length){let t=0,e=!1;for(const i of v){const n=d(i);null!=n&&(t+=n,e=!0)}e&&(c=t/1e3)}u=(i.solar_panels??[]).map(t=>({name:t.name||t.id,w:Yt(d(t.power_entity)??0,0)}));const y=d(i.distribution?.savings_today);null!=y&&(h=Yt(y,2))}return{p1:Yt(1e3*o,0),p1Color:o>0?"#e8645a":"#13967d",p1Dir:o>0?$t("ui.app.import","import"):$t("ui.app.export","export"),phases:l,power:(a>0?"+":"")+Yt(1e3*a,0),powerColor:"#13967d",solar:Yt(1e3*c,0),panels:u,save:h,cons:Yt(1e3*s,0)}}(this._d,this.hass,this._config):null,o=this._tabIds();return j`
       <div class="wrap" @zm-saved=${()=>this._load()}>
         <header class="top">
-          <div class="logo">
-            <img src="${e}/nebula-light-color.png" alt="ZenMaster" style="mix-blend-mode:multiply${t?";display:none":""}" />
-            <img src="${e}/nebula-dark.png" alt="ZenMaster" style="mix-blend-mode:screen${t?"":";display:none"}" />
-            <div class="wordmark" style="text-shadow:${t?"0 0 5px var(--zm-bg),0 0 11px var(--zm-bg)":"0 0 5px rgba(8,12,18,0.82),0 0 11px rgba(8,12,18,0.82),0 0 20px rgba(8,12,18,0.5)"}"><span style="color:#ff8a3d">Zen</span><span style="color:${t?"#f2eee7":"#ffffff"}">Master</span></div>
+          <div class="logo" title="Energy mastered. Zen at home.">
+            <img src="${e}/logo.png" alt="ZenMaster" />
+            <div class="wordmark"><span style="color:#ff8a3d">Zen</span><span style="color:var(--zm-text)">Master</span></div>
           </div>
 
           <div class="kpis">${r?this._kpis(r):Z}</div>
@@ -587,9 +586,9 @@ var Ua={},ja={};var Xa=function(){function t(t,e,i){var n=this;this._sleepAfterS
       :host { display: block; min-height: 100vh; }
       .wrap { padding: 0 32px 80px; }
       header.top { display: flex; align-items: center; gap: 20px; padding: 0 0 14px; flex-wrap: nowrap; }
-      .logo { flex: none; position: relative; display: inline-flex; align-items: center; justify-content: center; }
-      .logo img { height: 80px; width: auto; display: block; }
-      .logo .wordmark { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-family: var(--zm-font-display); font-weight: 700; font-size: 24px; letter-spacing: 0.01em; text-transform: uppercase; white-space: nowrap; }
+      .logo { flex: none; display: inline-flex; align-items: center; gap: 8px; }
+      .logo img { height: 80px; width: 80px; display: block; }
+      .logo .wordmark { display: flex; flex-direction: column; font-family: var(--zm-font-display); font-weight: 700; font-size: 24px; line-height: 1; letter-spacing: 0.01em; text-transform: uppercase; white-space: nowrap; }
       .opt { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; cursor: pointer; transition: background .3s, box-shadow .3s, color .3s, border-color .3s; }
       .opts { display: flex; align-items: center; gap: 10px; margin-left: 6px; }
       /* the live figures next to the logo, one tile each with its own colour (--c) and tint (--t) */
@@ -655,7 +654,7 @@ var Ua={},ja={};var Xa=function(){function t(t,e,i){var n=this;this._sleepAfterS
       @media (max-width: 760px) {
         .wrap { padding: 0 14px 90px; }
         header.top { padding: 0 0 2px; gap: 10px; justify-content: space-between; flex-wrap: wrap; }
-        .logo img { height: 84px; }
+        .logo img { height: 84px; width: 84px; }
         .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; gap: 0; border-radius: 18px 18px 0 0; border-width: 1px 0 0 0; padding: 7px 2px; padding-bottom: calc(7px + env(safe-area-inset-bottom)); box-shadow: 0 -4px 22px rgba(0,0,0,0.1); }
         .tab { flex-direction: column; gap: 3px; padding: 8px 6px; font-size: var(--zm-fs-s); }
         .tab[aria-selected='true'] { background: transparent; color: var(--zm-primary); box-shadow: none; }

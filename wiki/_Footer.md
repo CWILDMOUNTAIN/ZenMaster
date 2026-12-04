@@ -1,0 +1,1 @@
+[ZenMaster on GitHub](https://github.com/FireSon/ZenMaster) · [Releases](https://github.com/FireSon/ZenMaster/releases) · [Issues](https://github.com/FireSon/ZenMaster/issues) · Licensed under GPL-3.0
