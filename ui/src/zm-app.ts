@@ -184,9 +184,9 @@ export class ZmApp extends LitElement {
       :host { display: block; min-height: 100vh; }
       .wrap { padding: 0 32px 80px; }
       header.top { display: flex; align-items: center; gap: 20px; padding: 0 0 14px; flex-wrap: nowrap; }
-      .logo { flex: none; position: relative; display: inline-flex; align-items: center; justify-content: center; }
-      .logo img { height: 80px; width: auto; display: block; }
-      .logo .wordmark { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-family: var(--zm-font-display); font-weight: 700; font-size: 24px; letter-spacing: 0.01em; text-transform: uppercase; white-space: nowrap; }
+      .logo { flex: none; display: inline-flex; align-items: center; gap: 8px; }
+      .logo img { height: 80px; width: 80px; display: block; }
+      .logo .wordmark { display: flex; flex-direction: column; font-family: var(--zm-font-display); font-weight: 700; font-size: 24px; line-height: 1; letter-spacing: 0.01em; text-transform: uppercase; white-space: nowrap; }
       .opt { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; cursor: pointer; transition: background .3s, box-shadow .3s, color .3s, border-color .3s; }
       .opts { display: flex; align-items: center; gap: 10px; margin-left: 6px; }
       /* the live figures next to the logo, one tile each with its own colour (--c) and tint (--t) */
@@ -252,7 +252,7 @@ export class ZmApp extends LitElement {
       @media (max-width: 760px) {
         .wrap { padding: 0 14px 90px; }
         header.top { padding: 0 0 2px; gap: 10px; justify-content: space-between; flex-wrap: wrap; }
-        .logo img { height: 84px; }
+        .logo img { height: 84px; width: 84px; }
         .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; gap: 0; border-radius: 18px 18px 0 0; border-width: 1px 0 0 0; padding: 7px 2px; padding-bottom: calc(7px + env(safe-area-inset-bottom)); box-shadow: 0 -4px 22px rgba(0,0,0,0.1); }
         .tab { flex-direction: column; gap: 3px; padding: 8px 6px; font-size: var(--zm-fs-s); }
         .tab[aria-selected='true'] { background: transparent; color: var(--zm-primary); box-shadow: none; }
@@ -364,10 +364,9 @@ export class ZmApp extends LitElement {
     return html`
       <div class="wrap" @zm-saved=${() => this._load()}>
         <header class="top">
-          <div class="logo">
-            <img src="${logoBase}/nebula-light-color.png" alt="ZenMaster" style="mix-blend-mode:multiply${dark ? ';display:none' : ''}" />
-            <img src="${logoBase}/nebula-dark.png" alt="ZenMaster" style="mix-blend-mode:screen${dark ? '' : ';display:none'}" />
-            <div class="wordmark" style="text-shadow:${dark ? '0 0 5px var(--zm-bg),0 0 11px var(--zm-bg)' : '0 0 5px rgba(8,12,18,0.82),0 0 11px rgba(8,12,18,0.82),0 0 20px rgba(8,12,18,0.5)'}"><span style="color:#ff8a3d">Zen</span><span style="color:${dark ? '#f2eee7' : '#ffffff'}">Master</span></div>
+          <div class="logo" title="Energy mastered. Zen at home.">
+            <img src="${logoBase}/logo.png" alt="ZenMaster" />
+            <div class="wordmark"><span style="color:#ff8a3d">Zen</span><span style="color:var(--zm-text)">Master</span></div>
           </div>
 
           <div class="kpis">${stats ? this._kpis(stats) : nothing}</div>

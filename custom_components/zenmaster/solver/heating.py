@@ -348,7 +348,7 @@ async def fit_store(hass, elec_id: str, temp_id: str, ambient: float, days: int 
 
     ref = float(ambient)
 
-    hrs = sorted(set(pwr) & set(tmp) & set(ref))
+    hrs = sorted(set(pwr) & set(tmp))
     if not hrs:
         return None
 
