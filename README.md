@@ -17,6 +17,16 @@
 
 ZenMaster is a Home Assistant integration that plans and steers a home battery fleet, heat pumps and other large loads against the dynamic energy price, the solar forecast and the house's own load. Every quarter of an hour it solves a linear optimisation (LP, with the HiGHS solver) over the next 48 hours and sends each device its setpoint.
 
+## How it differs
+
+Roughly three kinds of solutions exist for a home with a dynamic contract:
+
+- **Rules and automations** (charge below price X, discharge above price Y). Simple and predictable, but every rule looks only at itself. The battery, the heat pump and the charger do not know of each other and often pick the same cheap hour.
+- **Controllers that hold the grid at zero.** Fine against feeding in, but they do not look ahead: they do not know that tonight will be expensive or that the sun comes tomorrow.
+- **Optimisers that make a plan.** This is where ZenMaster belongs.
+
+What ZenMaster does differently within that last group is listed below.
+
 ## Why ZenMaster
 
 | | |
@@ -26,7 +36,9 @@ ZenMaster is a Home Assistant integration that plans and steers a home battery f
 | 🏠 **A heat pump that knows your house** | A two-store thermal model of air and building mass, calibrated every week from a year of recorder history. Night setback only when it pays. [House model](https://github.com/FireSon/ZenMaster/wiki/House-Model) |
 | ⚡ **Phase aware** | Every device is planned on its phase and every phase stays under its share of the connection. Phases are detected from the power jumps in the recorder. [Solar, base load and phases](https://github.com/FireSon/ZenMaster/wiki/Solar-Base-Load-and-Phases) |
 | 🚗 **EV charging that knows the price and your fuse** | Charge in the cheapest quarters up to your own price cap, on the solar surplus only, or ready by your departure time. Every quarter is capped to the room left on the car's phase, after the house, the heat pump and the appliances, so the car never pushes a phase over its limit. [Appliances and EV](https://github.com/FireSon/ZenMaster/wiki/Appliances-and-EV) |
+| 🧺 **Washing machine, dryer, dishwasher** | ZenMaster learns the cycle of the appliance and starts it in the cheapest window before your deadline, through a smart plug, the pause button, remote start or your own automation. [Appliances and EV](https://github.com/FireSon/ZenMaster/wiki/Appliances-and-EV) |
 | 📈 **48 hours, also past the day-ahead prices** | A price model fitted on the price history fills in the hours the day-ahead market has not published yet. [Price model](https://github.com/FireSon/ZenMaster/wiki/Price-Model) |
+| 🧠 **Models that calibrate themselves** | The house model, the solar forecast per meter, the base load per phase and the cycles of your appliances are learned from your own recorder history. No U-value or COP curve to fill in. [Recorder](https://github.com/FireSon/ZenMaster/wiki/Recorder) |
 | 🔌 **Local and multi-brand** | Zendure, Deye, Marstek, Anker SOLIX and Sessy, steered over their local APIs, with discovery over MQTT, mDNS and Bluetooth. [Devices](https://github.com/FireSon/ZenMaster/wiki/Zendure) |
 
 ## How it works
@@ -49,6 +61,8 @@ Each quarter hour ZenMaster collects the prices, the solar forecast and the expe
 | 🧺 Appliances | Dishwasher, washing machine, dryer, custom appliances | ✅ [Consumers](https://github.com/FireSon/ZenMaster/wiki/Consumers) |
 | 🚗 EV charger | Off, solar, plan (target SoC before departure) or fast | ✅ [Appliances and EV](https://github.com/FireSon/ZenMaster/wiki/Appliances-and-EV) |
 | 📊 Meters | The P1 meter you pick in the panel, the Zendure P1 and CT smart meters, the Deye grid meter | ✅ |
+
+Do you have a Marstek Venus, an Anker SOLIX Solarbank or a Sessy? These brands are experimental and testers are welcome: share your findings, bugs and ideas in the [issues](https://github.com/FireSon/ZenMaster/issues).
 
 Prices come from Zonneplan, Tibber, Frank Energie, EnergyCharts or NextEnergy, or the wholesale price with the tariffs of a supplier in the Netherlands, Belgium, Germany, France or Austria.
 
