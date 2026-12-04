@@ -2,7 +2,7 @@ import { LitElement, html, css } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { tokens } from '../tokens.js';
 import { t } from '../service/i18n.js';
-import { PANEL_COLORS, stateNum } from '../derive.js';
+import { PANEL_COLORS, measuredW } from '../derive.js';
 import './zm-manage.js';
 
 // Zonnepanelen as a flat list: one row per group (name + live Actueel from power_entity).
@@ -45,11 +45,11 @@ export class ZmSolarTable extends LitElement {
 
   private _row(p: any, i: number) {
     const style = `--acc:${PANEL_COLORS[i % PANEL_COLORS.length]};--tint:color-mix(in srgb, ${PANEL_COLORS[i % PANEL_COLORS.length]} 7%, transparent)`;
-    const actualW = stateNum(this.hass, p.power_entity);
+    const actualW = measuredW(this.hass, p.power_entity);
     return html`<div class="row" style=${style}>
       <div class="accent"></div>
       <div class="name">${p.name ?? p.id}</div>
-      <div class="actual">${actualW == null ? '–' : Math.round(actualW)}<small> W</small></div>
+      <div class="actual">${Number.isFinite(actualW) ? Math.round(actualW) : '–'}<small> W</small></div>
     </div>`;
   }
 

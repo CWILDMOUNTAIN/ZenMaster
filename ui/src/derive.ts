@@ -307,11 +307,11 @@ export function headStats(d: any, hass?: any, config?: any): HeadStats {
     const ids = [...new Set((config.solar_panels ?? []).map((g: any) => g.power_entity).filter(Boolean))] as string[];
     if (ids.length) {
       let sum = 0, any = false;
-      for (const id of ids) { const v = stateW(id); if (v != null) { sum += v; any = true; } }
+      for (const id of ids) { const v = measuredW(hass, id); if (Number.isFinite(v)) { sum += v; any = true; } }
       if (any) solar = sum / 1000;
     }
     // every solar group with its own reading, for the hint on the solar tile
-    panels = (config.solar_panels ?? []).map((g: any) => ({ name: g.name || g.id, w: nl(stateW(g.power_entity) ?? 0, 0) }));
+    panels = (config.solar_panels ?? []).map((g: any) => { const w = measuredW(hass, g.power_entity); return { name: g.name || g.id, w: nl(Number.isFinite(w) ? w : 0, 0) }; });
     // the saving comes from the backend: realised since midnight plus the plan's margin over the rest of today
     const booked = stateW(config.distribution?.savings_today);
     if (booked != null) save = nl(booked, 2);
@@ -341,7 +341,7 @@ const STATE_NL: Record<string, [string, string]> = {
 };
 
 // Reads the measured power straight from the consumer's own HA entity; kW sensors are scaled to W.
-function measuredW(hass: any, eid?: string): number {
+export function measuredW(hass: any, eid?: string): number {
   const st = eid ? hass?.states?.[eid] : null;
   const v = st ? Number(st.state) : NaN;
   if (!Number.isFinite(v)) return NaN;
