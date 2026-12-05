@@ -77,11 +77,15 @@ While a calibration is due the device's own upper SoC limit is set to 100 %, and
 
 ## Battery delivery cap
 
-Some countries cap what plug-in batteries may deliver to the house, for example 800 W in Germany. The distribution setting `max_output` (in W, 0 is no cap) adds one row per quarter:
+Some countries cap what plug-in batteries may deliver to the house, for example 800 W in Germany. The distribution setting `max_output` (in W, 0 is no cap) adds one row per quarter. A consumer on a battery's [off-grid socket](https://github.com/FireSon/ZenMaster/wiki/Zendure#off-grid-socket) is not fed into the house, so what it is planned to draw in that quarter comes on top:
 
 ```
-sum(AC discharge + DC solar out over all batteries) <= max_output
+sum(AC discharge + DC solar out over all batteries)       <= max_output + load of the linked consumers
+the same sum without a linked battery, per linked battery <= max_output + load of the other linked consumers
+AC charge of a linked battery                             <= its AC input - load of its consumer
 ```
+
+Each battery also stays within its own maximum output. The linked consumer is an ordinary consumer: its load is in the balance, and the battery earns the buy price it avoids by covering it. The load is the consumer's own placement in the same run (EV, appliance, boiler); a consumer that is an LP column itself (space heating) counts with its result of the previous run. With three or more linked batteries these rows no longer hold the cap exactly.
 
 The same cap applies to the live setpoint, see [Real-time control](https://github.com/FireSon/ZenMaster/wiki/Real-Time-Control).
 
