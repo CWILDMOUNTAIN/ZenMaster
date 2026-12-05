@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import inspect
 import struct
 
 from pymodbus.client import AsyncModbusTcpClient
@@ -102,19 +103,22 @@ class Logger:
 class ModbusTcp:
     """The same read and write as Logger, for a stick that only speaks Modbus TCP."""
 
-    def __init__(self, ip: str, port: int) -> None:
+    def __init__(self, ip: str, port: int, unit: int = SLAVE) -> None:
         self.client = AsyncModbusTcpClient(ip, port=port, timeout=TIMEOUT_S)
+        # the unit id: pymodbus 3.10 renamed slave= to device_id=, the manifest still allows 3.8
+        self.key = "device_id" if "device_id" in inspect.signature(self.client.read_holding_registers).parameters else "slave"
+        self.unit = {self.key: unit}
 
     def close(self) -> None:
         self.client.close()
 
-    async def read(self, start: int, count: int) -> list[int]:
-        # function 3, holding registers, unit 1 like the V5 path
-        return (await self.call(lambda: self.client.read_holding_registers(start, count=count))).registers
+    async def read(self, start: int, count: int, unit: int | None = None) -> list[int]:
+        # function 3, holding registers, unit 1 like the V5 path unless given here or at the start
+        return (await self.call(lambda: self.client.read_holding_registers(start, count=count, **({self.key: unit} if unit else self.unit)))).registers
 
-    async def write(self, address: int, value: int) -> None:
-        # function 16 with one register: a Deye takes its settings only this way
-        await self.call(lambda: self.client.write_registers(address, [value & 0xFFFF]))
+    async def write(self, address: int, value: int | list[int]) -> None:
+        # function 16: a Deye takes its settings only this way; a list writes a value of more words
+        await self.call(lambda: self.client.write_registers(address, [w & 0xFFFF for w in (value if isinstance(value, list) else [value])], **self.unit))
 
     async def call(self, request):
         # connected on first use, the request made only then (pymodbus refuses it unconnected); a refused register is Refused, anything else an OSError, as on the V5 path

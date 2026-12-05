@@ -55,14 +55,14 @@ Each quarter hour ZenMaster collects the prices, the solar forecast and the expe
 |---|---|---|
 | 🔋 Batteries | Zendure SolarFlow 800, 1600, 2400, 4000, Hyper 2000, Hub 1200, 2000, AIO 2400, Ace 1500 | ✅ [Zendure](https://github.com/FireSon/ZenMaster/wiki/Zendure) |
 | 🔋 Hybrid inverters | Deye three-phase hybrid (SG04LP3 / SG05LP3 family and HV models) | ✅ [Deye](https://github.com/FireSon/ZenMaster/wiki/Deye) |
-| 🔋 Batteries | Marstek Venus, Anker SOLIX Solarbank, Sessy | 🧪 [Experimental brands](https://github.com/FireSon/ZenMaster/wiki/Experimental-Brands) |
+| 🔋 Batteries | Marstek Venus, Anker SOLIX Solarbank, Sessy, Victron Multiplus | 🧪 [Experimental brands](https://github.com/FireSon/ZenMaster/wiki/Experimental-Brands) |
 | 🌡️ Space heating | Heat pump, steered by power, capacity, temperature or temperature difference | ✅ [House model](https://github.com/FireSon/ZenMaster/wiki/House-Model) |
 | 🚿 Hot water | Hot water heat pump, electric boiler, pool heat pump | ✅ [Hot water tank](https://github.com/FireSon/ZenMaster/wiki/Hot-Water-Tank) |
 | 🧺 Appliances | Dishwasher, washing machine, dryer, custom appliances | ✅ [Consumers](https://github.com/FireSon/ZenMaster/wiki/Consumers) |
 | 🚗 EV charger | Off, solar, plan (target SoC before departure) or fast | ✅ [Appliances and EV](https://github.com/FireSon/ZenMaster/wiki/Appliances-and-EV) |
 | 📊 Meters | The P1 meter you pick in the panel, the Zendure P1 and CT smart meters, the Deye grid meter | ✅ |
 
-Do you have a Marstek Venus, an Anker SOLIX Solarbank or a Sessy? These brands are experimental and testers are welcome: share your findings, bugs and ideas in the [issues](https://github.com/FireSon/ZenMaster/issues).
+Do you have a Marstek Venus, an Anker SOLIX Solarbank, a Sessy or a Victron Multiplus? These brands are experimental and testers are welcome: share your findings, bugs and ideas in the [issues](https://github.com/FireSon/ZenMaster/issues).
 
 Prices come from Zonneplan, Tibber, Frank Energie, EnergyCharts or NextEnergy, or the wholesale price with the tariffs of a supplier in the Netherlands, Belgium, Germany, France or Austria.
 

@@ -137,6 +137,12 @@ class DistributionDevice(EntityDevice):
         """Vendor contract: the device decides what it does with the request in this fleet mode; the return is the current power_actual."""
         return self.power_actual
 
+    def soc_changed(self, entity: Any, value: Any) -> None:
+        # soc_min and soc_max are the integration's own limits, nothing goes to the device; the fleet order follows them
+        setattr(self, entity.attr, value)
+        if self.on_invalidate is not None:
+            self.on_invalidate()
+
     def clamp(self, watts: int) -> int:
         # a request inside what the device can do now: its limits, empty or full, its thermal derating
         return max(self.power_profile[True].available_power(self), min(self.power_profile[False].available_power(self), watts))
@@ -213,12 +219,6 @@ class PolledDevice(DistributionDevice):
 
         self.kwhsensor = HaSensor(self, "kwh", uom="kWh", device_class="energy_storage", state_class="measurement", restore=True)
         HaSensor(self, "rte", uom="%", state_class="measurement", precision=1)
-
-    def soc_changed(self, entity: Any, value: Any) -> None:
-        # soc_min and soc_max are the integration's own limits, nothing goes to the device; the fleet order follows them
-        setattr(self, entity.attr, value)
-        if self.on_invalidate is not None:
-            self.on_invalidate()
 
     def update_limits(self, values: dict[str, Any]) -> bool:
         # the capacity and the power limits the device reports; True when one changed, so the caller reorders the fleet
