@@ -10,7 +10,7 @@ from functools import partial
 from types import MappingProxyType
 from typing import Any
 
-from homeassistant.components import bluetooth, persistent_notification, zeroconf
+from homeassistant.components import bluetooth, persistent_notification, ssdp, zeroconf
 from homeassistant.config_entries import ConfigEntry, ConfigSubentry
 from homeassistant.core import Event, HomeAssistant, callback as ha_callback
 from homeassistant.helpers import device_registry as dr
@@ -37,6 +37,7 @@ from .anker.driver import AnkerDriver
 from .deye.driver import DeyeDriver
 from .marstek.driver import MarstekDriver
 from .sessy.driver import SessyDriver
+from .victron.driver import VictronDriver
 from .zendure.driver import ZendureDriver
 from .zendure.local_api import local
 from .const import DOMAIN, PANEL_TITLE, Phase, watt_factor
@@ -59,7 +60,7 @@ SUBENTRY_TYPES = {
 }
 
 # every brand ZenMaster speaks to; the config flow asks them about a find before the entry exists
-DRIVERS = (ZendureDriver, MarstekDriver, AnkerDriver, SessyDriver, DeyeDriver)
+DRIVERS = (ZendureDriver, MarstekDriver, AnkerDriver, SessyDriver, DeyeDriver, VictronDriver)
 
 # per integration how its grid total is read: ("enum", power fragment, direction fragment, the state that means export),
 # or a list of (name fragment, sign) for the total and the phases; absent means the default produced/consumed name rules
@@ -253,12 +254,13 @@ class Coordinator:
 
     async def _listen(self) -> None:
         # after setup HA starts no discovery flows for us (single instance): one mDNS browser for every driver's service types,
-        # one Bluetooth callback per matcher; a find goes to each driver that listens for it
+        # one Bluetooth and one SSDP callback per matcher; a find goes to each driver that listens for it
         try:
             types = {m["type"] for d in self.drivers.values() for m in getattr(d, "ZEROCONF", [])}
             aiozc = await zeroconf.async_get_async_instance(self.hass)
             self._browser = AsyncServiceBrowser(aiozc.zeroconf, list(types), handlers=[self._on_zeroconf])
             self._unsubs += [bluetooth.async_register_callback(self.hass, d.bluetooth_found, m, bluetooth.BluetoothScanningMode.ACTIVE) for d in self.drivers.values() for m in getattr(d, "BLUETOOTH", [])]
+            self._unsubs += [await ssdp.async_register_callback(self.hass, d.ssdp_found, m) for d in self.drivers.values() for m in getattr(d, "SSDP", [])]
         except Exception as err:
             _LOGGER.debug("Discovery listeners not available: %s", err)
 

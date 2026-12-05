@@ -8,6 +8,7 @@
 **Devices**
 - [Zendure](https://github.com/FireSon/ZenMaster/wiki/Zendure)
 - [Deye](https://github.com/FireSon/ZenMaster/wiki/Deye)
+- [Victron](https://github.com/FireSon/ZenMaster/wiki/Victron)
 - [Experimental brands](https://github.com/FireSon/ZenMaster/wiki/Experimental-Brands)
 - [Consumers](https://github.com/FireSon/ZenMaster/wiki/Consumers)
 

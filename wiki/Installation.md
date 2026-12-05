@@ -24,7 +24,7 @@ ZenMaster uses `paho-mqtt`, `bleak-retry-connector`, `highspy`, `numpy` and `pym
 ## First setup
 
 1. **P1 meter and price provider.** Set them on the **Settings** tab of the panel. The price options are described on [Price model](https://github.com/FireSon/ZenMaster/wiki/Price-Model).
-2. **Devices.** Zendure devices are found automatically and Anker devices over mDNS; the other brands are added by hand with **Add**. See [Zendure](https://github.com/FireSon/ZenMaster/wiki/Zendure), [Deye](https://github.com/FireSon/ZenMaster/wiki/Deye) and [Experimental brands](https://github.com/FireSon/ZenMaster/wiki/Experimental-Brands).
+2. **Devices.** Zendure devices are found automatically, Anker devices over mDNS and Victron GX devices over SSDP; the other brands are added by hand with **Add**. See [Zendure](https://github.com/FireSon/ZenMaster/wiki/Zendure), [Deye](https://github.com/FireSon/ZenMaster/wiki/Deye) and [Experimental brands](https://github.com/FireSon/ZenMaster/wiki/Experimental-Brands).
 3. **Solar panels and consumers.** Add them in the same dialog. See [Consumers](https://github.com/FireSon/ZenMaster/wiki/Consumers).
 4. **Switch the optimisation on** with the round button top right in the panel. See [The panel](https://github.com/FireSon/ZenMaster/wiki/The-Panel).
 
