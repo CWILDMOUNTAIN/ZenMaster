@@ -105,6 +105,16 @@ class Appliance(SolverEntry, ConsumerDevice):
         self.armed = False
 
     @property
+    def _waiting(self) -> str:
+        # the state in which the appliance waits for its start: in pause, or on with remote start allowed
+        return "pause" if self.switch_type == "pause" else "on"
+
+    def _announce(self) -> None:
+        # a change of the arming is kept at once, so a restart does not forget it, and planned at once, so the user sees it now
+        if self.on_action is not None:
+            self.hass.async_create_task(self.on_action(self, "armed"))
+
+    @property
     def _switched(self) -> bool:
         # ZenMaster switches the appliance itself; with an automation it only publishes the status
         return self.switch_type != "automation" and bool(self.switch_entity) and (self.switch_type != "pause" or bool(self.pause_entity))
@@ -141,16 +151,14 @@ class Appliance(SolverEntry, ConsumerDevice):
 
     def on_status(self, state: str) -> None:
         # a declined program is forgotten once the appliance leaves its waiting state; unavailable says nothing
-        if self.declined and state not in ("pause" if self.switch_type == "pause" else "on", "unavailable", "unknown"):
+        if self.declined and state not in (self._waiting, "unavailable", "unknown"):
             self.declined = False
-            if self.on_action is not None:
-                self.hass.async_create_task(self.on_action(self, "armed"))
+            self._announce()
         # the appliance waits in pause or with remote start allowed: armed and planned at once, so the user sees it now
-        if self.switch_type not in ("pause", "remote") or not self.manage or self.armed or self.busy or self.declined or state != ("pause" if self.switch_type == "pause" else "on"):
+        if self.switch_type not in ("pause", "remote") or not self.manage or self.armed or self.busy or self.declined or state != self._waiting:
             return
         self.armed, self.armed_at, self.status = True, time.time(), EntryStatus.armed
-        if self.on_action is not None:
-            self.hass.async_create_task(self.on_action(self, "armed"))
+        self._announce()
 
     def on_power(self, watts: float, now: float | None = None) -> None:
         now = now if now is not None else time.time()
@@ -183,9 +191,7 @@ class Appliance(SolverEntry, ConsumerDevice):
         self.status = EntryStatus.armed
         if self._switched:
             self.hass.async_create_task(self._switch(self.hass, False))
-        # armed: kept at once, so a restart does not forget it, and planned at once, so the user sees the window now
-        if self.on_action is not None:
-            self.hass.async_create_task(self.on_action(self, "armed"))
+        self._announce()
 
     async def entry_prerun(self, lp: LpSolver, now: datetime) -> None:
         # the direct start ends after its quarter of an hour; what started in it runs on
@@ -229,7 +235,7 @@ class Appliance(SolverEntry, ConsumerDevice):
                 self.status = EntryStatus.none
 
         # pause/resume: a program the appliance holds in pause is armed, as a witnessed start would be; remote start: a program waiting with remote start allowed
-        if self.switch_type in ("pause", "remote") and self.manage and not self.armed and not self.busy and not self.declined and (s := lp.hass.states.get(self.status_entity) if self.status_entity and lp.hass is not None else None) is not None and s.state == ("pause" if self.switch_type == "pause" else "on"):
+        if self.switch_type in ("pause", "remote") and self.manage and not self.armed and not self.busy and not self.declined and (s := lp.hass.states.get(self.status_entity) if self.status_entity and lp.hass is not None else None) is not None and s.state == self._waiting:
             self.armed, self.armed_at, self.status = True, time.time(), EntryStatus.armed
 
         # armed without its status, as after a restart where the status starts at none: show it as armed again
@@ -261,8 +267,7 @@ class Appliance(SolverEntry, ConsumerDevice):
             # past the deadline and a full cycle after the arming without drawing: it will not start any more, so it is let go
             if not self.busy and now > max(deadline, armed + timedelta(minutes=15 * len(profile))):
                 self.armed, self.declined, self.status = False, True, EntryStatus.aborted
-                if self.on_action is not None:
-                    self.hass.async_create_task(self.on_action(self, "armed"))
+                self._announce()
             else:
                 start, price, skipped = lp.place_block(self.phase, profile, latest)
                 if start is not None:
