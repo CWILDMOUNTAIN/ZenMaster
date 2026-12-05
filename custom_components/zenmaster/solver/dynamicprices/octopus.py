@@ -92,16 +92,8 @@ class OctopusProvider(Provider):
                 payload = await resp.json() or {}
         except (aiohttp.ClientError, asyncio.TimeoutError) as err:
             raise ProviderError(f"Octopus fetch failed: {err}") from err
-        # Kraken answers 200 with errorType AUTHORIZATION; an expired token is renewed once
-        errors = payload.get("errors") or []
-
-        auth_error = any(
-            (e.get("extensions") or {}).get("errorType") == "AUTHORIZATION"
-            or "jwt has expired" in (e.get("message") or "").lower()
-            for e in errors
-        )
-
-        if auth_error:
+        # Kraken answers 200 with errorType AUTHORIZATION, or KT-CT-1124 for an expired JWT; an expired token is renewed once
+        if any((x := e.get("extensions") or {}).get("errorType") == "AUTHORIZATION" or x.get("errorCode") == "KT-CT-1124" for e in payload.get("errors") or []):
             if retry and auth and await self.refresh(dynamic_price):
                 await dynamic_price._store(dynamic_price.hass)
                 return await self._post(dynamic_price, query, variables, retry=False)
