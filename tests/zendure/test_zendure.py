@@ -317,6 +317,53 @@ def test_smart_mode_follows_the_sign_in_manual_and_individual() -> None:
     asyncio.run(scenario())
 
 
+def test_individual_takes_what_the_socket_draws_off_the_planned_delivery() -> None:
+    # the plan lets the battery deliver 2000 W, its socket included: smartMode 1 once, and on every tick the grid side is the plan minus what the car draws now,
+    # before the device reports smartMode 1, when the car starts within the quarter, and when it draws more than the plan delivers
+    async def scenario() -> None:
+        d = make_device()
+        d.connection = ConnectionType.LOCAL
+        d.update_properties({"properties": {"gridOffMode": 0, "smartMode": 0}}, time.time())
+        for car, limits in ((0, {"acMode": 2, "outputLimit": 2000, "inputLimit": 0}), (1500, {"acMode": 2, "outputLimit": 500, "inputLimit": 0}), (2300, {"acMode": 1, "outputLimit": 0, "inputLimit": 300})):
+            d.update_properties({"properties": {"gridOffPower": car}}, time.time())
+            steer(d, 2000, DistributionMode.INDIVIDUAL)
+            assert d.mqtt.published[-1][1]["properties"] == limits
+        assert smart_mode_writes(d) == [1]
+        d.unload()
+
+    asyncio.run(scenario())
+
+
+def test_a_plan_under_what_the_car_draws_keeps_smart_mode_1() -> None:
+    # the plan delivers 500 W while the car draws 2000 W: the grid side takes in the 1500 W the battery is short, and smartMode stays 1 on every tick, no write back and forth
+    async def scenario() -> None:
+        d = make_device()
+        d.connection = ConnectionType.LOCAL
+        d.update_properties({"properties": {"gridOffMode": 0, "smartMode": 0, "gridOffPower": 2000}}, time.time())
+        for _ in range(10):
+            steer(d, 500, DistributionMode.INDIVIDUAL)
+            d.update_properties({"properties": {"smartMode": 1}}, time.time())  # the device took it
+        assert smart_mode_writes(d) == [1]
+        assert d.mqtt.published[-1][1]["properties"] == {"acMode": 1, "outputLimit": 0, "inputLimit": 1500}
+        d.unload()
+
+    asyncio.run(scenario())
+
+
+def test_only_a_delivery_in_individual_is_corrected_for_the_socket() -> None:
+    # a fleet mode asks the grid side, and a charging battery runs its socket through the grid side with smartMode 0: 1500 W on the socket changes neither
+    async def scenario() -> None:
+        for watts, mode, limits in ((500, DistributionMode.SMART_DISCHARGING, {"acMode": 2, "outputLimit": 500, "inputLimit": 0}), (500, DistributionMode.MANUAL, {"acMode": 2, "outputLimit": 500, "inputLimit": 0}), (-800, DistributionMode.INDIVIDUAL, {"acMode": 1, "outputLimit": 0, "inputLimit": 800})):
+            d = make_device()
+            d.connection = ConnectionType.LOCAL
+            d.update_properties({"properties": {"gridOffMode": 0, "smartMode": 1, "gridOffPower": 1500}}, time.time())
+            steer(d, watts, mode)
+            assert d.mqtt.published[-1][1]["properties"] == limits
+            d.unload()
+
+    asyncio.run(scenario())
+
+
 def test_smart_mode_is_never_written_in_off_or_without_the_socket_on() -> None:
     # OFF writes nothing; a device without gridOffMode, or with it off (2), is not managed
     async def scenario() -> None:
@@ -661,6 +708,40 @@ def calibration_device(soc: float, days_ago: float = 31) -> tuple[ZendureSolarFl
 
 def written(d: ZendureSolarFlow, key: str) -> list:
     return [cmd["properties"][key] for _, cmd in d.mqtt.published if key in cmd.get("properties", {})]
+
+
+def test_smart_discharging_puts_the_car_on_the_battery() -> None:
+    # 800 W cap, the car 2000 W on the socket with smartMode 0, so through the grid side and in P1 with the house of 500 W: the first tick writes smartMode 1.
+    # The battery then feeds the car itself, P1 only shows the house, and the grid side stays within the cap without another smartMode write
+    async def scenario() -> None:
+        d, dist = calibration_device(50.0, days_ago=1)
+        dist.mode, dist.max_output, dist.wear_date, d.state = DistributionMode.SMART_DISCHARGING, 800, float("inf"), DeviceState.ACTIVE
+        d.update_properties({"properties": {"gridOffMode": 0, "smartMode": 0, "gridOffPower": 2000, "gridInputPower": 2000, "outputHomePower": 0}}, time.time())
+        await dist._process_p1(2500, [0.0, 0.0, 0.0, 0.0], 1000.0)
+        assert written(d, "smartMode") == [1]
+        d.update_properties({"properties": {"smartMode": 1, "gridInputPower": 0}}, time.time())
+        for now in range(1001, 1011):
+            d.power_since = 0.0  # the hold after the last command has passed
+            await dist._process_p1(500 - d.power_setpoint, [0.0, 0.0, 0.0, 0.0], float(now))
+            d.update_properties({"properties": {"outputHomePower": d.power_setpoint}}, time.time())
+        assert written(d, "smartMode") == [1] and 0 < d.power_setpoint <= 800 and max(written(d, "outputLimit")) <= 800
+        d.unload()
+
+    asyncio.run(scenario())
+
+
+def test_a_battery_at_rest_in_smart_discharging_gets_smart_mode_1() -> None:
+    # nothing to deliver and the battery at 0 W: it hears the mode on the P1 tick, so its socket is on the battery before the car starts
+    async def scenario() -> None:
+        d, dist = calibration_device(50.0, days_ago=1)
+        dist.mode, dist.wear_date, d.state = DistributionMode.SMART_DISCHARGING, float("inf"), DeviceState.ACTIVE
+        d.update_properties({"properties": {"gridOffMode": 0, "smartMode": 0}}, time.time())
+        for now in (1000.0, 1001.0, 1002.0):
+            await dist._process_p1(0, [0.0, 0.0, 0.0, 0.0], now)
+        assert written(d, "smartMode") == [1]
+        d.unload()
+
+    asyncio.run(scenario())
 
 
 def test_calibrate_counts_the_days_from_24_to_30() -> None:

@@ -406,6 +406,11 @@ class Coordinator:
         self._track_unsubs.clear()
         # the history over the rebuild, at the first build the one the Store kept over the restart
         history = self.solver.history() or self.config.section("devices", "solver_history")
+        # the consumer on a battery's off-grid socket: the HA device picked on the battery, by its ZenMaster identifier
+        registry = dr.async_get(self.hass)
+        for d in self.distribution.devices:
+            picked = registry.async_get(d.off_grid_device) if d.off_grid_device else None
+            d.off_grid_consumer = next((key for domain, key in picked.identifiers if domain == DOMAIN), "") if picked else ""
         self.solver.init([self.prices, self.forecast, self.baseload, self.battery, *[c for c in self.consumers if c.manage]])
         self.solver.restore(history)
         self.solver.globals["request_solve"] = lambda: self.hass.async_create_task(self._tick())

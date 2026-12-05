@@ -32,6 +32,8 @@ class BatteryUnit:
         self.cap = 0.0  # kWh of its SoC window, 0 while it is offline or has no pack
         self.out_max = 0.0  # kW its inverter delivers, battery and own panels together
         self.solar = np.zeros(lp.horizon)  # kW per quarter of its own panels
+        self.in_max = 0.0  # kW it takes in over AC, its off-grid socket included
+        self.load = np.zeros(12 + lp.horizon)  # kW the consumer on its off-grid socket is planned at, the series of that consumer once it is linked
         key, name = device.device_id, device.name
         # charging counts on its own phase; discharging stays out of the phase rows, they only add load
         self.charge = lp.column(hi=0.0, tags=("draw",), dest=lp.data(f"{key}_charge", "kW", name=name), phase=int(device.power_phase or 0))
@@ -63,7 +65,8 @@ class BatteryUnit:
 
         # its own limits, the last flow slot pinned to 0 because it is not SoC-coupled
         self.out_max = abs(x.power_profile[False].power) / 1000.0
-        self.charge.upper[0:h] = abs(x.power_profile[True].power) / 1000.0
+        self.in_max = abs(x.power_profile[True].power) / 1000.0
+        self.charge.upper[0:h] = self.in_max
         self.discharge.upper[0:h] = self.out_max
         self.dc_in.upper[0:h] = self.dc_out.upper[0:h] = self.solar
         self.charge.upper[h - 1] = self.discharge.upper[h - 1] = self.dc_in.upper[h - 1] = 0.0
@@ -135,8 +138,16 @@ class DistributionEntry(SolverEntry):
         lp.row_quarter({self._bat_discharge: 1.0, **{u.discharge: -1.0 for u in self._units}}, lo=0.0, hi=0.0)
 
         # the regulatory cap on what the fleet delivers to the house (Germany: 800 W), in the plan as in the live setpoint
+        # a consumer on a battery's off-grid socket is not fed into the house, so what it draws comes on top of the cap; the other batteries keep to the cap
+        linked = [u for u in self._units if u.device.off_grid_consumer]
         if d.max_output > 0:
-            lp.row_quarter({**{u.discharge: 1.0 for u in self._units}, **{u.dc_out: 1.0 for u in self._units}}, hi=d.max_output / 1000, label=("max_output", "", 4.0, "EUR/kWh"))
+            lp.row_quarter({**{u.discharge: 1.0 for u in self._units}, **{u.dc_out: 1.0 for u in self._units}}, hi=lambda t: d.max_output / 1000 + sum(u.load[12 + t] for u in linked), label=("max_output", "", 4.0, "EUR/kWh"))
+            for own in linked:
+                others = [u for u in self._units if u is not own]
+                lp.row_quarter({**{u.discharge: 1.0 for u in others}, **{u.dc_out: 1.0 for u in others}}, hi=lambda t, others=others: d.max_output / 1000 + sum(u.load[12 + t] for u in others), label=("max_output", "", 4.0, "EUR/kWh"))
+        # the off-grid socket goes before charging, both over the same AC input
+        for u in linked:
+            lp.row_quarter({u.charge: 1.0}, hi=lambda t, u=u: max(0.0, u.in_max - u.load[12 + t]))
 
     @staticmethod
     def _walk(stock: float, basis: float, charge: float, discharge: float, charge_grid: float, discharge_grid: float, buy: float, sell: float) -> tuple[float, float, float]:
@@ -198,7 +209,10 @@ class DistributionEntry(SolverEntry):
         active = [x.wear for x in d.devices if x.kwh and x.state > DeviceState.OFFLINE]  # only the packs in the plan: an offline one or one without a pack would pull the mean down
         wear_mean = sum(active) / len(active) if active else 0.0
         terminal = float(np.mean(lp.price_sell.data[12 + h : 12 + h + 16]))
+        # the planned power of the consumer on each battery's off-grid socket, read when the LP is solved, after every consumer placed itself
+        series = {sd.id: sd.data for sd in lp._data}
         for u in self._units:
+            u.load = series.get(f"{u.device.off_grid_consumer}_power", u.load)
             u.prerun(h, meters, wear_mean, terminal)
 
     async def _set_optimize(self, _entity: HaSwitch, on: bool) -> None:
@@ -346,7 +360,7 @@ class DistributionEntry(SolverEntry):
         # the plan's order per direction over AC; the distribution takes it over while optimize is on, from the next P1 tick
         if self._units:
             d.plan_rank = {True: self._rank(lp, lambda u: u.charge.dest.data), False: self._rank(lp, lambda u: u.discharge.dest.data + u.dc_out.dest.data)}
-            # every battery with storage its AC setpoint for this quarter, for the individual mode
+            # every battery with storage its AC setpoint for this quarter, for the individual mode; what it delivers to its off-grid socket is in it, the device takes that off on every tick
             for u in self._units:
                 u.device.individual = int(1000 * (u.discharge.dest.data[12] + u.dc_out.dest.data[12] - u.charge.dest.data[12])) if u.cap else None
                 if u.device.individual is not None:

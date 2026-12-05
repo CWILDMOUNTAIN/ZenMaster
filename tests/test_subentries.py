@@ -135,6 +135,19 @@ def test_manage_off_takes_the_consumer_out_of_the_plan() -> None:
     assert wm.status is EntryStatus.none
 
 
+def test_the_off_grid_consumer_is_resolved_at_the_rebuild(monkeypatch) -> None:
+    # the HA device picked on a battery gives the consumer by its ZenMaster identifier; a device that is gone or none picked gives no consumer
+    import custom_components.zenmaster.coordinator as coordinator_module
+
+    coord, _ = _coord()
+    picked = {"dev1": SimpleNamespace(identifiers={("other", "x"), ("zenmaster", "ev1")})}
+    monkeypatch.setattr(coordinator_module.dr, "async_get", lambda hass: SimpleNamespace(async_get=picked.get))
+    coord.distribution.devices = [SimpleNamespace(off_grid_device=device, off_grid_consumer="old", entities={}) for device in ("dev1", "gone", "")]
+    coord.solver.init = lambda entries: None
+    coord.rebuild_solver()
+    assert [d.off_grid_consumer for d in coord.distribution.devices] == ["ev1", "", ""]
+
+
 def test_a_changed_link_is_applied_but_owned_state_is_not() -> None:
     coord, entry = _coord(_sub("01A", "appliance", "Wasmachine", power_entity="sensor.wm"))
     asyncio.run(coord.sync_subentries())

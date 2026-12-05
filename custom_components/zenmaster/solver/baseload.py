@@ -68,7 +68,9 @@ class BaseLoad(SolverEntry):
 
         p1_ids = {eid for s in slots for eid, _ in s}
         batt_ids = {i for d in batteries for i in (eid(d, "home_output"), eid(d, "home_input")) if i}
-        consumers = [c for c in lp.globals.get("consumers", []) if c.power_entity]  # every metered consumer, also one without manage
+        # every metered consumer, also one without manage; one on a battery's off-grid socket is in neither P1 nor the battery's grid side, so it is not taken off
+        sockets = {d.off_grid_consumer for d in batteries}
+        consumers = [c for c in lp.globals.get("consumers", []) if c.power_entity and c.id not in sockets]
         cons_ids = {c.power_entity for c in consumers}
         all_ids = p1_ids | set(solar_ac) | batt_ids | cons_ids
         if not p1_ids:
