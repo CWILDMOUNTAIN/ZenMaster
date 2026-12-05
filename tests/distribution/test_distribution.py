@@ -588,21 +588,25 @@ def test_an_empty_pack_does_not_let_the_other_phases_charge_for_it() -> None:
     assert meters[2] == 1000 and meters[3] == 1000, f"the free phases charged for a delivery that never came: {meters}"
 
 
-def _solve(dist: Distribution, buy: list[float], sell: list[float], meters: dict | None = None, load: list[float] | None = None) -> None:
+def _solve(dist: Distribution, buy: list[float], sell: list[float], meters: dict | None = None, load: list[float] | None = None, consumers: dict[str, list[float]] | None = None) -> None:
     # one real solve over 96 quarters: buy per quarter from now, sell per quarter from now including what lies past the horizon,
-    # the forecast of the batteries' own panels per meter, and house load on L1
+    # the forecast of the batteries' own panels per meter, house load on L1, and per consumer id the power it placed itself at, a load on L1 as well
     lp = LpSolver(track=lambda *a, **k: None, horizon=96)
 
     class _Inputs(SolverEntry):
         def entry_config(self, lp: LpSolver) -> None:
             lp.price_buy, lp.price_sell = lp.data("price_buy", "euro", 2), lp.data("price_sell", "euro", 2)
             lp.globals["solar_meters"] = meters or {}
+            self.placed = {key: lp.data(f"{key}_power", "kW") for key in consumers or {}}
 
         async def entry_prerun(self, lp: LpSolver, now: datetime) -> None:
             lp.price_buy.data[12 : 12 + len(buy)] = buy
             lp.price_sell.data[12 : 12 + len(sell)] = sell
             if load is not None:
                 lp.l1[:] += load
+            for key, sd in self.placed.items():
+                sd.data[12:12 + len(consumers[key])] = consumers[key]
+                lp.l1[:] += consumers[key]
 
     lp.init([_Inputs(), dist.solver_entry])
     assert asyncio.run(lp.run(datetime(2026, 1, 1, 12, 0))) is not None and lp._last_lp_status == 0
@@ -759,6 +763,32 @@ def test_a_solve_sets_the_individual_setpoint_of_every_battery_with_storage() ->
     u = _unit(dist, slow)
     assert slow.individual == int(1000 * (u.discharge.dest.data[12] + u.dc_out.dest.data[12] - u.charge.dest.data[12])) < 0
     assert bare.individual is None, "no storage, no setpoint"
+
+
+def test_the_individual_setpoint_is_the_planned_delivery_whatever_the_socket_does() -> None:
+    # a full pack sells now: its setpoint is what the plan lets it deliver, with smartMode 1 and 1000 W on its socket as without; the device takes the socket off on every tick
+    for smart_mode in (1, 0):
+        full = FakeDevice("full", 80.0, power=2400, kwh=4.0)
+        full.smart_mode, full.grid_off_power = smart_mode, 1000
+        dist = make_distribution([full])
+        _solve(dist, [0.30] * 96, [0.60] * 4 + [0.0] * 188)
+        u = _unit(dist, full)
+        assert full.individual == int(1000 * (u.discharge.dest.data[12] + u.dc_out.dest.data[12] - u.charge.dest.data[12])) > 0
+
+
+def test_the_battery_with_the_car_on_its_socket_gets_a_setpoint_above_the_cap() -> None:
+    # 800 W cap, the house 1 kW and the car 2 kW at 60 cent: the battery with the car on its socket carries the whole car and gets a setpoint above the cap, the other one stays within it,
+    # into the house go 800 W, so the grid only brings the 200 W the house is short
+    own, other = FakeDevice("own", 80.0, power=2400), FakeDevice("other", 80.0, power=2400)
+    own.off_grid_consumer = "car"
+    dist = make_distribution([own, other])
+    dist.max_output = 800
+    _solve(dist, [0.60] * 96, [0.0] * 192, load=[1.0] * 96, consumers={"car": [2.0] * 4 + [0.0] * 92})
+    assert 1998 <= own.individual <= 2400 and 0 <= other.individual <= 800
+    assert abs(own.individual + other.individual - 2800) <= 2
+    assert abs(dist.solver_entry.grid_buy.dest.data[12] - 0.2) < 0.002
+    # the car gone, both stay within the cap together
+    assert int(1000 * sum(u.discharge.dest.data[16] + u.dc_out.dest.data[16] for u in dist.solver_entry._units)) <= 800
 
 
 def test_individual_leaves_a_device_without_storage_to_update_order() -> None:

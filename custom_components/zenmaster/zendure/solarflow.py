@@ -70,6 +70,7 @@ class ZendureSolarFlow(ZendureDevice, DistributionDevice):
         ConfigField("ip", {"text": {}}, cast=str, required=False),
         ConfigField("blemac", {"text": {}}, cast=str, required=False),
         ConfigField("allow_control", {"boolean": {}}, cast=bool),
+        ConfigField("off_grid_device", {"device": {"filter": [{"integration": DOMAIN, "manufacturer": PANEL_TITLE}]}}, cast=str, required=False),
         ConfigField("ble_name", {"text": {}}, cast=str, visible_when={"name": "-"}, readonly=True),
         *FLEET,
         *(ConfigField(k, {"entity": {}}, readonly=True) for k in ("bypass", "grid_state", "solar", "temp")),
@@ -246,6 +247,9 @@ class ZendureSolarFlow(ZendureDevice, DistributionDevice):
 
         # the off-grid socket's smartMode follows the fleet mode, on its own write apart from the setpoint
         self.smart_mode_follow(watts, mode)
+        # individual asks what the plan lets the battery deliver, its off-grid socket included: with smartMode 1 wanted the socket is fed on top of the grid side, so what it draws now comes off
+        if mode == DistributionMode.INDIVIDUAL and watts > 0 and self.smart_mode_wanted:
+            watts = max(-self.charge_max_power, watts - self.grid_off_power)
 
         # outputPower is an absolute target and the pass-through is already flowing, so ask for it on top or the command sits below it
         if self.bypass and watts > 0:
