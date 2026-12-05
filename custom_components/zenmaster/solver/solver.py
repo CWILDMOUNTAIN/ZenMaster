@@ -223,8 +223,9 @@ class LpSolver:
         self.row_quarter({"supply": 1.0, "draw": -1.0}, lo=lambda t: self.l1[t] + self.l2[t] + self.l3[t], hi=lambda t: self.l1[t] + self.l2[t] + self.l3[t], label=("balance", "", 4.0, "EUR/kWh"))
         self.limit = self.globals["phase_limit_kw"]
         # per phase the draws in the room the fixed load leaves; a phase already full leaves none, never an infeasible plan
-        for ph, name in ((1, "l1"), (2, "l2"), (3, "l3")):
-            factors = {c: (1.0 if p == ph else 1.0 / 3) for c, p in self._phase_columns if p in (0, ph)}
+        phases = self.globals.get("phases", 3)
+        for ph, name in ((1, "l1"), (2, "l2"), (3, "l3"))[:phases]:
+            factors = {c: (1.0 if p == ph else 1.0 / phases) for c, p in self._phase_columns if p in (0, ph)}
             self.row_quarter(factors, hi=lambda t, n=name: max(0.0, self.limit - getattr(self, n)[t]), label=("phase", name.upper(), 4.0, "EUR/kWh"))
 
     async def run(self, now):
@@ -241,7 +242,7 @@ class LpSolver:
         self.l1 = np.zeros(h)
         self.l2 = np.zeros(h)
         self.l3 = np.zeros(h)
-        self.loads = [[self.l1, self.l2, self.l3], [self.l1], [self.l2], [self.l3]]
+        self.loads = [[self.l1, self.l2, self.l3][:self.globals.get("phases", 3)], [self.l1], [self.l2], [self.l3]]  # all phases: only those the connection has
 
         self.cost = np.zeros(len(self._columns) * h)
         self.lower = np.zeros(len(self._columns) * h)
@@ -337,12 +338,12 @@ class LpSolver:
                 _LOGGER.exception("entry_apply failed for %s", type(entry).__name__)
 
     def phase_room(self, phase: Phase, idx: int, total: float) -> float:
-        factor = 3 if phase == Phase.all else 1
+        factor = len(self.loads[phase])
         room = min(self.limit - load[idx] for load in self.loads[phase]) * factor
         return max(0.0, min(total, room * 0.25))  # kW headroom -> kWh per quarter, never negative
 
     def phase_add(self, phase: Phase, ld: np.array, i1: int = 0, i2: int | None = None):
-        factor = 3 if phase == Phase.all else 1
+        factor = len(self.loads[phase])
         i2 = self.horizon if i2 is None else i2
         for load in self.loads[phase]:
             for i in range(i1, i2):

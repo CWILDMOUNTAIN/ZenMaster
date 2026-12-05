@@ -40,9 +40,9 @@ CONSUMER_TILES = {
 }
 
 
-def _form(fields) -> list[dict]:
-    # the fields as the panel draws them: everything but the cast
-    return [{k: v for k, v in asdict(f).items() if k != "cast"} for f in fields]
+def _form(fields, phases: int = 3) -> list[dict]:
+    # the fields as the panel draws them: everything but the cast; on one phase the phase choice is hidden
+    return [{k: v for k, v in asdict(f).items() if k != "cast"} | ({"hidden": True} if f.id == "phase" and phases == 1 else {}) for f in fields]
 
 
 def _coordinator(hass: HomeAssistant):
@@ -80,7 +80,7 @@ async def ws_get_schema(hass, connection, msg):
         item = {"type": types[type(c)], "name": coord.entry.subentries[c.id].title}
         coord.config.serialize(c, payload=item)  # its fields, plus the entity_id of its state sensor
         config["consumers"].append(item)
-        schema[c.id] = _form(type(c).CONFIG)
+        schema[c.id] = _form(type(c).CONFIG, coord.distribution.phases)
         actions[c.id] = [asdict(a) for a in type(c).ACTIONS]  # the row buttons this consumer offers
         tiles[c.id] = type(c).TILES  # the entity fields its row shows as tiles
     fields = _form(SolarPanel.CONFIG)
@@ -90,7 +90,7 @@ async def ws_get_schema(hass, connection, msg):
         schema[f"solar_panel:{row['id']}"] = fields
 
     # the add dialog: a tile per consumer type, per driver and for the solar group, each with the form it opens
-    add = [{"id": k, "group": "consumer", "type": t, "data": {"kind": kind} if kind else {}, "color": color, "icon": icon, "fields": _form(SUBENTRY_TYPES[t].CONFIG)} for k, (t, kind, color, icon) in CONSUMER_TILES.items()]
+    add = [{"id": k, "group": "consumer", "type": t, "data": {"kind": kind} if kind else {}, "color": color, "icon": icon, "fields": _form(SUBENTRY_TYPES[t].CONFIG, coord.distribution.phases)} for k, (t, kind, color, icon) in CONSUMER_TILES.items()]
     add += [{"id": d.id, "group": "device", "type": d.id, "label": d.manufacturer, "logo": d.LOGO, "fields": _form(d.ADD)} for d in coord.drivers.values()]
     add.append({"id": "solar_panel", "group": "solar", "type": "solar_panel", "fields": fields})
 
@@ -172,6 +172,9 @@ async def ws_save_schema(hass, connection, msg):
         hass.async_create_task(coord.prices.authorise(hass, otp))  # the code rides along with this save and is never stored
     if device is coord.distribution and coord.distribution.p1_device:
         coord._track_p1(coord.distribution.p1_device)  # a different P1 meter is read from now on
+    # one phase: every battery and consumer goes to L1 now, not at the next nightly detection
+    if device is coord.distribution and coord.distribution.phases == 1:
+        await coord.distribution.detect_phases()
     hass.async_create_task(coord._tick(rebuild=True))  # a changed setting only reaches the LP through a rebuild
     connection.send_result(msg["id"], {"ok": True})
 

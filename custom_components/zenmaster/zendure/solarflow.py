@@ -193,7 +193,7 @@ class ZendureSolarFlow(ZendureDevice, DistributionDevice):
         HaBinarySensor(self, "heat_state", "heatState")
         HaBinarySensor(self, "hems_state", "hemsState")
 
-        self.kwhsensor = HaSensor(self, "kwh", uom="kWh", device_class="energy", restore=True)  # over weak wifi the packs report late
+        self.kwhsensor = HaSensor(self, "kwh", uom="kWh", device_class="energy_storage", state_class="measurement", restore=True)  # over weak wifi the packs report late
         HaSensor(self, "rte", uom="%", state_class="measurement", precision=1)
 
     def mqtt_publish(self, topic: str, command: dict) -> None:

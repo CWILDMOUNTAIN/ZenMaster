@@ -68,6 +68,7 @@ class Distribution(EntityDevice):
     CONFIG = [
         ConfigField("id", {"text": {}}, cast=str, is_key=True, readonly=True),
         ConfigField("max_kw", {"number": {"min": 0, "step": 0.1, "unit_of_measurement": "kW"}}, cast=float),
+        ConfigField("phases", {"select": {"options": [{"value": "3", "label": "3"}, {"value": "1", "label": "1"}]}}, cast=int, required=False),
         ConfigField("max_output", {"number": {"min": 0, "step": 100, "unit_of_measurement": "W"}}, cast=int, required=False),
         ConfigField("p1_device", {"device": {}}, cast=str, required=False),
         *(ConfigField(k, {"entity": {}}, readonly=True) for k in ("mode", "manual_power", "setpoint_correction", "soc", "available_kwh", "capacity_kwh", "charge_power", "discharge_power", "charge_power_aggr", "discharge_power_aggr", "grid_import", "grid_export", "grid_l1", "grid_l2", "grid_l3", "optimize", "savings_today")),
@@ -85,6 +86,7 @@ class Distribution(EntityDevice):
         self.consumers: list = []  # set by the coordinator: its consumers, judged by the phase detection too
         self.allow_export = True  # entity value: off means the panels are throttled so the meter does not export
         self.max_kw: float = 17.0
+        self.phases: int = 3  # the phases of the grid connection: 1 puts the whole connection on L1
         self.max_output: int = 0  # W the fleet may deliver to the house in total; 0 = no cap, 800 for Germany
         self.phase_limit_w = 17000 / 3
 
@@ -402,7 +404,7 @@ class Distribution(EntityDevice):
 
     def update_power(self, charging: bool, setpoint: int, elapsed: float) -> None:
         # the rule: nothing over its limit, nothing held, and the demand fits under 17 kW with 1 A margin per phase; the phase guard below is the exception
-        if max(self.power) <= self.phase_limit_w and True not in self.phase_limited and sum(self.power) + sum(self.sp) - setpoint <= 3 * (self.phase_limit_w - PHASE_MARGIN_W):
+        if max(self.power) <= self.phase_limit_w and True not in self.phase_limited and sum(self.power) + sum(self.sp) - setpoint <= self.phases * (self.phase_limit_w - PHASE_MARGIN_W):
             self.distribute_power(setpoint, self.profile[charging].order)
             return
 
@@ -411,12 +413,12 @@ class Distribution(EntityDevice):
         room = [0, 0, 0, 0]
         total = 0  # room of the free phases together
         sp_all = self.sp[Phase.all]
-        for phase in (1, 2, 3):
+        for phase in range(1, self.phases + 1):
             room[phase] = self.phase_guard(phase)
             if self.power[phase] > self.phase_limit_w:
                 setpoint -= min(-room[phase], self.available[phase])  # what its own devices keep taking or have to deliver, 1 A under the limit
-                if room[phase] < 0:  # at 0 they are not enough: the three-phase devices give way, a third of theirs lands here
-                    sp_all = max(sp_all, self.sp[Phase.all] - 3 * room[phase])
+                if room[phase] < 0:  # at 0 they are not enough: the three-phase devices give way, a third of theirs lands here (all of it on one phase)
+                    sp_all = max(sp_all, self.sp[Phase.all] - self.phases * room[phase])
             elif self.phase_limited[phase]:
                 setpoint -= self.sp[phase]  # in the band: its devices keep what they do
             else:
@@ -435,7 +437,7 @@ class Distribution(EntityDevice):
                 setpoint -= self.sp[Phase.all]
 
         # phase guard, second pass: write per phase over the ranked order filtered on it
-        for phase in (1, 2, 3):
+        for phase in range(1, self.phases + 1):
             devices = self.profile[charging].phases[phase]
             if self.phase_limited[phase]:
                 if self.power[phase] > self.phase_limit_w:
@@ -454,7 +456,7 @@ class Distribution(EntityDevice):
 
     def update_individual(self) -> None:
         """Every battery its own setpoint; a limited phase is landed by the phase guard with all its batteries instead."""
-        for phase in (1, 2, 3):
+        for phase in range(1, self.phases + 1):
             room = self.phase_guard(phase)
             if self.power[phase] > self.phase_limit_w:
                 target = min(-room, self.available[phase])
@@ -527,7 +529,7 @@ class Distribution(EntityDevice):
         # otherwise the emptiest first when charging and the fullest first when discharging
         follow = self.planning and self.optimize and self.plan_rank.get(charging)
         for d in standing if follow else sorted(standing, key=lambda d: d.soc, reverse=not charging):
-            if excess <= 0 or excess < floors[d]:
+            if excess < floors[d]:
                 break
             if d.soc_limit == (1 if charging else 2):
                 continue
@@ -600,10 +602,15 @@ class Distribution(EntityDevice):
 
     async def detect_phases(self, _entity: Any = None) -> None:
         """Button on the distribution, and once a day: every battery's and consumer's phase from its power jumps in the recorder; the matching runs on the recorder's thread, the result is applied here."""
-        # batteries by their output (+) and input (-), consumers by their draw (-) like a charging battery; a consumer on all phases starts unknown
-        sources = {d: ([(d.entities["home_output"].entity_id, 1), (d.entities["home_input"].entity_id, -1)], d.power_phase) for d in self.devices if d.entities.get("home_output") and d.entities.get("home_input")}
-        sources |= {c: ([(c.power_entity, -1)], c.phase or None) for c in self.consumers if c.power_entity}
-        verdicts, last = await get_instance(self.hass).async_add_executor_job(self.match_phases, sources)
+        # one phase: every battery and consumer is on L1, nothing to match
+        if self.phases == 1:
+            everyone = (*self.devices, *self.consumers)
+            verdicts, last = dict.fromkeys(everyone, Phase.l1), dict.fromkeys(everyone, (PHASE_SURE_EVENTS,))
+        else:
+            # batteries by their output (+) and input (-), consumers by their draw (-) like a charging battery; a consumer on all phases starts unknown
+            sources = {d: ([(d.entities["home_output"].entity_id, 1), (d.entities["home_input"].entity_id, -1)], d.power_phase) for d in self.devices if d.entities.get("home_output") and d.entities.get("home_input")}
+            sources |= {c: ([(c.power_entity, -1)], c.phase or None) for c in self.consumers if c.power_entity}
+            verdicts, last = await get_instance(self.hass).async_add_executor_job(self.match_phases, sources)
 
         # only a sure phase that differs from the set one is applied, and only a change gives a notification
         lines = []

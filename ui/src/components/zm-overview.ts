@@ -70,6 +70,7 @@ export class ZmOverview extends LitElement {
   private get _playOn() { return this.playing && !this._day; }  // a past day shows as it went, without play
   private get _pd() { return this._playOn ? this.play : null; }  // the scenario shown beside the real plan, once a run gave one
   private _option: any = null;  // the chart option, rebuilt only when the plan or the theme changes, not on every hass update
+  private _onePhase = false;  // a one-phase connection: no phase behind a name; set when the config changes, not on every call
   private _onNarrow = () => { this._narrow = NARROW.matches; };
   private get _lbl() { return this._narrow ? LBL_NARROW : LBL; }
 
@@ -80,6 +81,8 @@ export class ZmOverview extends LitElement {
   willUpdate(changed: Map<string, unknown>) {
     // a new option object resets the chart and drops its tooltip; hass changes several times a second; with play on the chart draws the scenario instead of the real plan
     if (changed.has('d') || changed.has('_dayD') || changed.has('_day') || changed.has('theme') || changed.has('_narrow') || changed.has('play') || changed.has('playing')) this._option = this._shown ? flowOption(this._pd ?? this._shown, chartColors(this.theme), this._lbl) : null;
+    // the connection's phases follow the config
+    if (changed.has('config')) this._onePhase = String((Object.values(byKind(this.config, 'Distribution'))[0] as any)?.phases) === '1';
   }
 
   // a step through the days: the live plan for today, the recorder for a day before it
@@ -209,8 +212,9 @@ export class ZmOverview extends LitElement {
 
   private _ent(id?: string): any { return id ? this.hass?.states?.[id] : undefined; }
 
-  // the phase behind a name: L1 to L3, or L1-3 for a device on all phases; nothing while it is not known
+  // the phase behind a name: L1 to L3, or L1-3 for a device on all phases; nothing while it is not known or on a one-phase connection
   private _phase(eid: string | undefined): string {
+    if (this._onePhase) return '';
     const s = String(this._ent(eid)?.state ?? '');
     return /^l[123]$/i.test(s) ? s.toUpperCase() : s === 'all' || s === 'Alle fasen' ? 'L1-3' : '';
   }

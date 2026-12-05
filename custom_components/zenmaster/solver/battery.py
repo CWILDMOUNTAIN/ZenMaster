@@ -117,8 +117,9 @@ class DistributionEntry(SolverEntry):
     def entry_config(self, lp: LpSolver) -> None:
         # publish house-wide values to the shared globals so other entries (e.g. BaseLoad) can read them
         d = self.distribution
-        d.phase_limit_w = d.max_kw * 1000 / 3
-        lp.globals["phase_limit_kw"] = d.max_kw / 3
+        d.phase_limit_w = d.max_kw * 1000 / d.phases
+        lp.globals["phase_limit_kw"] = d.max_kw / d.phases
+        lp.globals["phases"] = d.phases
         lp.globals["price_device"] = d  # owns the price sensors whose history feeds the price model
         lp.globals.setdefault("savings_pending", [])  # consumers append their realised shift saving here
 
