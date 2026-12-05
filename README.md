@@ -39,7 +39,7 @@ What ZenMaster does differently within that last group is listed below.
 | 🧺 **Washing machine, dryer, dishwasher** | ZenMaster learns the cycle of the appliance and starts it in the cheapest window before your deadline, through a smart plug, the pause button, remote start or your own automation. [Appliances and EV](https://github.com/FireSon/ZenMaster/wiki/Appliances-and-EV) |
 | 📈 **48 hours, also past the day-ahead prices** | A price model fitted on the price history fills in the hours the day-ahead market has not published yet. [Price model](https://github.com/FireSon/ZenMaster/wiki/Price-Model) |
 | 🧠 **Models that calibrate themselves** | The house model, the solar forecast per meter, the base load per phase and the cycles of your appliances are learned from your own recorder history. No U-value or COP curve to fill in. [Recorder](https://github.com/FireSon/ZenMaster/wiki/Recorder) |
-| 🔌 **Local and multi-brand** | Zendure, Deye, Marstek, Anker SOLIX and Sessy, steered over their local APIs, with discovery over MQTT, mDNS and Bluetooth. [Devices](https://github.com/FireSon/ZenMaster/wiki/Zendure) |
+| 🔌 **Local and multi-brand** | Zendure, Deye, Marstek, Anker SOLIX, Sessy and Victron, steered over their local APIs, with discovery over MQTT, mDNS, SSDP and Bluetooth. [Devices](https://github.com/FireSon/ZenMaster/wiki/Zendure) |
 
 ## How it works
 
