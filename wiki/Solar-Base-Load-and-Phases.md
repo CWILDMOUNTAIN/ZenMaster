@@ -43,7 +43,7 @@ base = P1 + AC solar / 3 + battery net - metered consumers      (never below 0)
 | P1 | The grid meter (P1 port of the smart meter) on that phase, with its own sign |
 | AC solar | Roof solar on the house's AC side, split evenly over the three phases |
 | Battery net | Battery output minus input to the house: fully on the battery's phase, a third on each phase when the battery is on all phases or has no phase set |
-| Metered consumers | Every consumer with a power entity (also one ZenMaster does not manage): fully on its phase, a third on each when on all phases; the absolute value is used, so a reversed meter still subtracts |
+| Metered consumers | Every consumer with a power entity (also one ZenMaster does not manage), except one on a battery's [off-grid socket](https://github.com/FireSon/ZenMaster/wiki/Zendure#off-grid-socket), whose power is in neither P1 nor the battery's grid side: fully on its phase, a third on each when on all phases; the absolute value is used, so a reversed meter still subtracts |
 
 **Weighting.** The value for, say, Tuesday 18:00 is the mean over all seven weekdays at 18:00, with the Tuesday samples counted twice:
 

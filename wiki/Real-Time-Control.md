@@ -29,6 +29,8 @@ On every P1 reading the demand is what the meter shows plus what the fleet deliv
 
 The battery delivery cap `max_output` (for example 800 W in Germany) is applied to every mode. A setpoint of 50 W or less holds the fleet at 0.
 
+In Individual mode a battery's planned setpoint includes what it delivers to its [off-grid socket](https://github.com/FireSon/ZenMaster/wiki/Zendure#off-grid-socket). While smartMode 1 is wanted and the battery delivers, the device takes what the socket draws now off that setpoint on every reading, so its grid side stays within the plan.
+
 ## Reversal hysteresis
 
 Flipping between charging and discharging costs a stop and a cold start, so the fleet does not follow every short swing. When the demand points the other way, the fleet holds at 0 W while a budget of **3000 watt-seconds** of opposite demand counts down. Only when it is used up does the direction flip.
