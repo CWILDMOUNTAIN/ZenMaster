@@ -58,7 +58,8 @@ class BaseLoad(SolverEntry):
         p1 = lp.globals.get("p1")
         if not p1:
             return
-        slots = (p1["l1"], p1["l2"], p1["l3"])  # each: [(entity_id, signed watt factor)]
+        phases = lp.globals.get("phases", 3)
+        slots = (p1["l1"], p1["l2"], p1["l3"]) if phases == 3 else (p1["total"],)  # each: [(entity_id, signed watt factor)]; one phase: the total is L1
         solar_ac = lp.globals.get("solar_ac", [])  # AC roof PV entity ids (Zendure DC solar excluded)
         batteries = lp.globals.get("batteries", [])  # PowerDevice list; home_output/home_input are AC W
 
@@ -85,24 +86,24 @@ class BaseLoad(SolverEntry):
             sw, cw = s[(wd, h)]
             return (sa + sw) / (ca + cw) if (ca + cw) else 0.0
 
-        for ph in range(3):
+        for ph in range(phases):
             slot = slots[ph]
             cons = [(c.power_entity, 1.0) for c in consumers if c.phase - 1 == ph]
-            cons += [(c.power_entity, 1.0 / 3) for c in consumers if c.phase == Phase.all]
-            # battery net on this phase: a phase-bound device counts fully, an all/unset device splits over 3
+            cons += [(c.power_entity, 1.0 / phases) for c in consumers if c.phase == Phase.all]
+            # battery net on this phase: a phase-bound device counts fully, an all/unset device splits over the phases
             batt = []
             for d in batteries:
                 out, inp = eid(d, "home_output"), eid(d, "home_input")
                 if not out or not inp:
                     continue
                 dph = getattr(d, "power_phase", None)
-                weight = 1.0 if (dph is not None and int(dph) - 1 == ph) else (1.0 / 3 if (dph is None or int(dph) == 0) else 0.0)
+                weight = 1.0 if (dph is not None and int(dph) - 1 == ph) else (1.0 / phases if (dph is None or int(dph) == 0) else 0.0)
                 if weight:
                     batt.append((out, inp, weight))
             for wd in range(7):
                 for h in range(24):
                     house = sum(sign * avg(eid, wd, h) for eid, sign in slot)
-                    house += sum(avg(s, wd, h) for s in solar_ac) / 3.0  # roof PV split evenly (no per-panel phase)
+                    house += sum(avg(s, wd, h) for s in solar_ac) / phases  # roof PV split evenly (no per-panel phase)
                     house += sum((avg(out, wd, h) - avg(inp, wd, h)) * w for out, inp, w in batt)  # battery AC net
                     self.profile[ph, wd, h] = max(0.0, house - sum(abs(avg(c, wd, h)) * w for c, w in cons))  # abs: a reversed consumer meter must still subtract
 

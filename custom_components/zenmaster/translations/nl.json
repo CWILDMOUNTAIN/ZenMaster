@@ -621,6 +621,10 @@
         "name": "Fase",
         "description": "Op welke fase dit apparaat is aangesloten. Wordt elke nacht uit de historie bepaald."
       },
+      "phases": {
+        "name": "Fasen",
+        "description": "Aantal fasen van de netaansluiting. Bij 1 fase ligt de hele aansluiting (Max net) op L1."
+      },
       "max_power": {
         "name": "Elektrisch vermogen",
         "description": "Maximaal elektrisch vermogen in kW dat de solver mag inplannen."

@@ -621,6 +621,10 @@
         "name": "Phase",
         "description": "Phase à laquelle cet appareil est raccordé. Déterminée chaque nuit à partir de l'historique."
       },
+      "phases": {
+        "name": "Phases",
+        "description": "Nombre de phases du raccordement au réseau. Avec 1 phase, tout le raccordement (Réseau max) est sur L1."
+      },
       "max_power": {
         "name": "Puissance électrique",
         "description": "Puissance électrique maximale en kW que le solveur peut planifier."

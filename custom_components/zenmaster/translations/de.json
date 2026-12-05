@@ -621,6 +621,10 @@
         "name": "Phase",
         "description": "An welcher Phase dieses Gerät angeschlossen ist. Wird jede Nacht aus dem Verlauf ermittelt."
       },
+      "phases": {
+        "name": "Phasen",
+        "description": "Anzahl der Phasen des Netzanschlusses. Bei 1 Phase liegt der ganze Anschluss (Max. Netz) auf L1."
+      },
       "max_power": {
         "name": "Elektrische Leistung",
         "description": "Maximale elektrische Leistung in kW, die der Solver einplanen darf."

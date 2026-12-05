@@ -621,6 +621,10 @@
         "name": "Phase",
         "description": "Which phase this device is connected to. Determined from history every night."
       },
+      "phases": {
+        "name": "Phases",
+        "description": "Number of phases of the grid connection. With 1 phase the whole connection (Max grid) is on L1."
+      },
       "max_power": {
         "name": "Electrical power",
         "description": "Maximum electrical power in kW the solver may schedule."

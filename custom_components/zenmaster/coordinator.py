@@ -591,4 +591,7 @@ class Coordinator:
         direction, export = self.p1_direction
         if direction and (state := self.hass.states.get(direction)) and state.state == export:
             p1 = -p1
+        # one phase: the total is L1, also for a meter that reports no phases
+        if self.distribution.phases == 1:
+            power[Phase.l1] = p1
         self.hass.async_create_task(self.distribution._process_p1(int(p1), power, now=time.time()))
