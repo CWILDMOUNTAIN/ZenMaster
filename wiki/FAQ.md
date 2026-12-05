@@ -19,9 +19,9 @@ A device that connects to the own broker from an address ZenMaster does not know
 </details>
 
 <details>
-<summary><b>My Deye, Marstek or other battery is not steered</b></summary>
+<summary><b>My Deye, Marstek, Victron or other battery is not steered</b></summary>
 
-For Deye and Marstek, control is opt-in per device: switch on **Allow control**. Without it the device only reports.
+For Deye, Marstek and Victron, control is opt-in per device: switch on **Allow control**. Without it the device only reports.
 </details>
 
 <details>

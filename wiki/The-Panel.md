@@ -51,7 +51,7 @@ Under the chart each battery and each consumer has its own lane with its plan pe
 
 ## Adding devices
 
-**Add** under the lanes opens the Add dialog, with a tab for consumers, devices and solar panels. On the left are the ones you already have; pick one to edit or remove it. On the right are the tiles of what you can add: pick a tile, fill in the form and press **Add**. Zendure devices are also found automatically, Anker devices over mDNS; the other brands are added by hand.
+**Add** under the lanes opens the Add dialog, with a tab for consumers, devices and solar panels. On the left are the ones you already have; pick one to edit or remove it. On the right are the tiles of what you can add: pick a tile, fill in the form and press **Add**. Zendure devices are also found automatically, Anker devices over mDNS and Victron GX devices over SSDP; the other brands are added by hand.
 
 ![Adding a device](https://raw.githubusercontent.com/FireSon/ZenMaster/main/docs/add-devices.png)
 

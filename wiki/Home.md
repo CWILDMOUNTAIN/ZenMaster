@@ -24,7 +24,8 @@ The [README](https://github.com/FireSon/ZenMaster#readme) gives the overview. Th
 |---|---|
 | [Zendure](https://github.com/FireSon/ZenMaster/wiki/Zendure) | Supported models, the connection routes and the own MQTT broker |
 | [Deye](https://github.com/FireSon/ZenMaster/wiki/Deye) | Three-phase hybrid inverters through the logger stick |
-| [Experimental brands](https://github.com/FireSon/ZenMaster/wiki/Experimental-Brands) | Marstek, Anker SOLIX and Sessy |
+| [Victron](https://github.com/FireSon/ZenMaster/wiki/Victron) | Single-phase Multiplus systems through the Modbus TCP of the GX |
+| [Experimental brands](https://github.com/FireSon/ZenMaster/wiki/Experimental-Brands) | Marstek, Anker SOLIX, Sessy and Victron |
 | [Consumers](https://github.com/FireSon/ZenMaster/wiki/Consumers) | Heat pumps, boilers, the pool, appliances, the EV charger and the appliance switch types |
 
 ## How it calculates
