@@ -23,6 +23,9 @@ from tests.distribution.test_distribution import FakeDevice, make_distribution
 # the test shell fabricates dt_util like conftest does for now; the base load reads its coming quarters with utc_from_timestamp
 dt_util.utc_from_timestamp = lambda timestamp: datetime.fromtimestamp(timestamp, timezone.utc)
 
+# the playground runs on a fixed quarter, so a plan never depends on the moment the tests run; conftest holds the clock on it
+NOW = datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc)
+
 
 class Hass:
     # a hass that records every call that would leave the process in out; states.get reads the states the test puts in entity_states
@@ -65,8 +68,8 @@ def frozen(objects: list[Any]) -> list[dict[str, Any]]:
 
 
 def live_set(plugged: bool = True, armed: bool | None = None, heated: bool = False, boiler: bool = False) -> tuple[LpSolver, list[SolverEntry], datetime, Hass]:
-    # a live solver without HA on a real price, forecast and base load entry, the fleet and a car, at the current quarter because restore refuses an older history
-    now = datetime.fromtimestamp(int(datetime.now(timezone.utc).timestamp()) // 900 * 900, timezone.utc)
+    # a live solver without HA on a real price, forecast and base load entry, the fleet and a car, at the fixed quarter the playground's clock stands on
+    now = NOW
     price, forecast, load = DynamicPrice(), Forecast(), BaseLoad()
 
     # a 60 kWh car half full on an 11 kW charger in amperes, set up like the consumer tests; its cable and charger are in the hass the solver reads
