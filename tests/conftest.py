@@ -138,3 +138,29 @@ def hass(tmp_path) -> types.SimpleNamespace:
 def entry() -> types.SimpleNamespace:
     # only the entry_id is read; the real entry carries its data in the store
     return types.SimpleNamespace(entry_id="entry")
+
+
+class _FixedClock(datetime):
+    # datetime with its now on the playground's fixed quarter
+    at: datetime
+
+    @classmethod
+    def now(cls, tz=None):
+        return cls.at.astimezone(tz) if tz else cls.at.astimezone().replace(tzinfo=None)
+
+
+@pytest.fixture(autouse=True)
+def playground_clock(request, monkeypatch):
+    # a plan on live_set never depends on the moment the tests run: the solver's restore, dt_util and time.time read the quarter live_set starts on
+    if not hasattr(request.module, "live_set"):
+        return
+    import time
+
+    from custom_components.zenmaster.solver import solver
+    from tests.playground.live import NOW
+
+    _FixedClock.at = NOW
+    monkeypatch.setattr(solver, "datetime", _FixedClock)
+    monkeypatch.setattr(time, "time", NOW.timestamp)
+    monkeypatch.setattr(_dt, "now", lambda: NOW)
+    monkeypatch.setattr(_dt, "utcnow", lambda: NOW)
