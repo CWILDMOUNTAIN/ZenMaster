@@ -282,6 +282,8 @@ class VictronSystem(DistributionDevice):
                     self.on_invalidate()
         except OSError as err:
             _LOGGER.debug("Victron %s: no capacity from the BMS (%s)", self.name, err)
+        # what the GX told, so a wrong pwr_max or kwh can be traced to its source
+        _LOGGER.debug("Victron %s: pwr_max %d W, kwh %s", self.name, self.pwr_max, self.kwh)
         if changed:
             self.config_changed()
 
@@ -292,6 +294,7 @@ class VictronSystem(DistributionDevice):
         battery = -decode([r[POWER]], "int16")
         self.entity_update("battery_output", max(0, battery))
         self.entity_update("battery_input", max(0, -battery))
+        _LOGGER.debug("Victron %s: soc %d %%, %.1f V, battery %d W", self.name, r[SOC], r[VOLTAGE] / 10, battery)
 
         # ESS regulates itself while we do not steer it; one we may steer counts in the plan as external
         self.power_actual = battery
