@@ -137,6 +137,24 @@ def test_power_hyper_publishes_the_limits() -> None:
     asyncio.run(scenario())
 
 
+def test_hyper_sets_auto_model_back_to_0() -> None:
+    # an autoModel other than 0 overrules the limits on a Hyper: written back to 0 as it comes in, nothing for 0 or a device that only reports
+    async def scenario() -> None:
+        d = make_device(model="Hyper2000", cls=ZendureHyper)
+        d.connection = ConnectionType.LOCAL
+        d.update_properties({"properties": {"autoModel": 8}}, time.time())
+        topic, cmd = d.mqtt.published[0]
+        assert topic == "iot/gDa3tb/simdev/properties/write" and cmd["properties"] == {"autoModel": 0}
+
+        d.update_properties({"properties": {"autoModel": 0}}, time.time())
+        d.allow_control = False
+        d.update_properties({"properties": {"autoModel": 9}}, time.time())
+        assert len(d.mqtt.published) == 1
+        d.unload()
+
+    asyncio.run(scenario())
+
+
 def test_power_off_publishes_off_command() -> None:
     async def scenario() -> None:
         d = make_device()
@@ -811,5 +829,16 @@ def test_a_device_the_user_keeps_out_of_the_fleet_is_not_calibrated() -> None:
         d.calibration()
         assert d.mqtt.published == [] and not d.calibrating and d.soc_max == 90
         d.unload()
+
+    asyncio.run(scenario())
+
+
+def test_off_grid_device_survives_a_restart() -> None:
+    # the consumer picked on the socket goes into the subentry, and a device built from that subentry has it again
+    async def scenario() -> None:
+        d, _ = calibration_device(50.0)
+        d.off_grid_device = "ev_device"
+        again = ZendureSolarFlow(fake_hass(), None, None, "SF2400_D9", d.subentry_data(), "SF2400 AC", 2400, -2400)
+        assert again.off_grid_device == "ev_device"
 
     asyncio.run(scenario())
