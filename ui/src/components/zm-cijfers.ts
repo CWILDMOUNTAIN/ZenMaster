@@ -6,8 +6,8 @@ import { chartColors, cijLanesOption } from '../charts.js';
 import { t } from '../service/i18n.js';
 import './zm-chart.js';
 
-// "Cijfers": 30-day history from get_history as one tall ECharts (#cijLanes) of 7 vertically
-// stacked grids sharing the day axis; the top stacked bar carries the part-of-whole mix.
+// "Cijfers": 30-day history from get_history as one tall ECharts (#cijLanes) of 6 vertically
+// stacked grids sharing the day axis; the cost lane is three lanes high.
 export class ZmCijfers extends LitElement {
   @property({ attribute: false }) d: any = null;
   @property() theme: Theme = 'light';
@@ -30,7 +30,7 @@ export class ZmCijfers extends LitElement {
     const C = chartColors(this.theme);
     return html`
       <div class="sechead"><h3>${t('ui.trend.title', '30-daagse historie')}</h3><span class="hint">${t('ui.trend.hint', 'elke rij op dezelfde datum-as · hover voor één dag')}</span></div>
-      <div class="card"><zm-chart style="height:604px" .option=${cijLanesOption(d, C)}></zm-chart></div>
+      <div class="card"><zm-chart style="height:500px" .option=${cijLanesOption(d, C)}></zm-chart></div>
     `;
   }
 }

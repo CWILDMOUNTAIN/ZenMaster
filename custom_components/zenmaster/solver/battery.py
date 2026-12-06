@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from datetime import datetime
 from typing import Any
 
 import numpy as np
@@ -12,6 +13,7 @@ from ..device import DeviceState, DistributionDevice
 from ..distribution import WEAR_BIAS, Distribution
 from ..sensor import HaSensor
 from ..switch import HaSwitch
+from .costlog import CostLog
 from .solver import ALT_EVEN_EUR, LIMIT_EUR, LpSolver, SolverEntry
 
 _LOGGER = logging.getLogger(__name__)
@@ -97,6 +99,7 @@ class DistributionEntry(SolverEntry):
         self._now = None  # clock of the running solve, set in entry_prerun
         self._due = False  # entry_postrun has a plan to hand over; entry_apply does
         self.ac_in = AC_IN  # of what a pack takes in over AC, this much comes back out
+        self.costlog = CostLog()  # per quarter what the grid cost, without the battery and without the panels
 
         # the solver's entities on the fleet device: the master switch, the live price and the realised saving in money
         HaSwitch(distribution, "optimize", on_changed=self._set_optimize, restore=True, default=False)
@@ -104,6 +107,8 @@ class DistributionEntry(SolverEntry):
         HaSensor(distribution, "price_sell", uom="EUR/kWh", state_class="measurement", precision=4)
         HaSensor(distribution, "savings", uom="EUR", state_class="total", precision=3)
         HaSensor(distribution, "savings_today", uom="EUR", state_class="measurement", precision=3)
+        HaSensor(distribution, "cost_today", uom="EUR", state_class="measurement", precision=2)  # what the cost log booked since midnight
+        HaSensor(distribution, "cost_expected", uom="EUR", state_class="measurement", precision=2)  # today's cost: booked plus the plan over the rest of today
 
     def load(self, store: dict[str, Any]) -> None:
         for key in ("stock", "basis", "savings", "savings_midnight"):
@@ -174,23 +179,35 @@ class DistributionEntry(SolverEntry):
             d.entity_update("price_buy", buy)
             d.entity_update("price_sell", sell)
 
+            # the fleet's kWh counters, and the counter of every pack's own panels under its device id
             delta, fresh = {}, {}
-            for key in ("charge_power", "discharge_power", "grid_import", "grid_export"):
-                value = getattr(d.entities.get(f"{key}_aggr"), "state", None)
+            counters = {key: d.entities.get(f"{key}_aggr") for key in ("charge_power", "discharge_power", "grid_import", "grid_export", "house_solar")} | {u.device.device_id: u.device.entities.get("solar_aggr") for u in self._units}
+            for key, entity in counters.items():
+                value = getattr(entity, "state", None)
                 if value is None:
                     continue
                 fresh[key] = float(value)
                 delta[key] = max(0.0, fresh[key] - self._counters.get(key, fresh[key]))
-            if len(delta) == 4 and self._counters:
+            if {"charge_power", "discharge_power", "grid_import", "grid_export"} <= delta.keys() and self._counters:
                 charge, discharge = delta["charge_power"], delta["discharge_power"]
                 self.stock, self.basis, saving = self._walk(self.stock, self.basis, charge, discharge, min(charge, delta["grid_import"]), min(discharge, delta["grid_export"]), float(lp.price_buy.data[lp.settle]), float(lp.price_sell.data[lp.settle]))
                 self.savings += saving
+                # the cost log books only a measurement of one quarter; after a gap the quarters stay missing (Jan, 2026-12-06)
+                if lp.settle >= 11 and "house_solar" in delta:
+                    panels = {power for power, _ in d.solar_panels}
+                    dc = sum(delta.get(u.device.device_id, 0.0) for u in self._units)
+                    # a pack's own panels picked as a solar panel are in house_solar as well; they count once, as DC
+                    ac = max(0.0, delta["house_solar"] - sum(delta.get(u.device.device_id, 0.0) for u in self._units if getattr(u.device.entities.get("solar"), "entity_id", None) in panels))
+                    stored = getattr(d.entities.get("available_kwh"), "state", None)
+                    moment = datetime.fromtimestamp((lp._last_slot - 12 + lp.settle) * 900, now.tzinfo)
+                    await self.costlog.add(lp.hass, moment, delta["grid_import"], delta["grid_export"], charge, discharge, ac, dc, float(lp.price_buy.data[lp.settle]), float(lp.price_sell.data[lp.settle]), stored)
             self._counters.update(fresh)
 
         self._now = now  # the solve clock, so entry_postrun uses the same moment
         day = str(now.date())
         if day != self._day:  # a new day starts today's realised part at zero
             self._day, self.savings_midnight = day, self.savings
+        d.entity_update("cost_today", self.costlog.days.get(day, {}).get("cost", 0.0))
 
         # consumers book their own shift saving into the same total
         if pending := lp.globals.get("savings_pending"):
@@ -341,7 +358,8 @@ class DistributionEntry(SolverEntry):
         # basis forward the way the settlement books them, so both halves value a kWh on the same footing.
         now = self._now
         left = 0 if now is None else max(0, ((23 - now.hour) * 60 + (60 - now.minute)) // 15)
-        expected = 0.0
+        # the expected cost of today the same way: what the cost log booked since midnight plus the plan's grid over the quarters left
+        expected = cost = 0.0
         if left and lp.price_buy is not None:
             buy, sell = lp.price_buy.data, lp.price_sell.data
             gb, gs = self.grid_buy.dest.data, self.grid_sell.dest.data
@@ -351,7 +369,9 @@ class DistributionEntry(SolverEntry):
                 charge, discharge = bc[i] * 0.25, bd[i] * 0.25
                 stock, basis, saving = self._walk(stock, basis, charge, discharge, min(charge, gb[i] * 0.25), min(discharge, gs[i] * 0.25), buy[i], sell[i])
                 expected += saving
+                cost += (gb[i] * buy[i] - gs[i] * sell[i]) * 0.25
         d.entity_update("savings_today", self.savings - self.savings_midnight + expected)
+        d.entity_update("cost_expected", self.costlog.days.get(str(now.date()) if now else "", {}).get("cost", 0.0) + cost)
 
     async def entry_apply(self, lp: LpSolver) -> None:
         if not self._due:

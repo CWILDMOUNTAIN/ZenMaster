@@ -71,7 +71,7 @@ class Distribution(EntityDevice):
         ConfigField("phases", {"select": {"options": [{"value": "3", "label": "3"}, {"value": "1", "label": "1"}]}}, cast=int, required=False),
         ConfigField("max_output", {"number": {"min": 0, "step": 100, "unit_of_measurement": "W"}}, cast=int, required=False),
         ConfigField("p1_device", {"device": {}}, cast=str, required=False),
-        *(ConfigField(k, {"entity": {}}, readonly=True) for k in ("mode", "manual_power", "setpoint_correction", "soc", "available_kwh", "capacity_kwh", "charge_power", "discharge_power", "charge_power_aggr", "discharge_power_aggr", "grid_import", "grid_export", "grid_l1", "grid_l2", "grid_l3", "optimize", "savings_today")),
+        *(ConfigField(k, {"entity": {}}, readonly=True) for k in ("mode", "manual_power", "setpoint_correction", "soc", "available_kwh", "capacity_kwh", "charge_power", "discharge_power", "charge_power_aggr", "discharge_power_aggr", "grid_import", "grid_export", "grid_l1", "grid_l2", "grid_l3", "optimize", "savings_today", "cost_today", "cost_expected")),
     ]
 
     def __init__(self, hass: HomeAssistant, entry_id: str, subentry_id: str | None = None) -> None:

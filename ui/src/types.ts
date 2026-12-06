@@ -61,7 +61,10 @@ export interface HistoryDay {
   accu: number;
   net: number;
   autarky: number | null;
-  savings: number;
+  cost: number;  // € the grid cost that day, from the cost log
+  save_battery: number;  // € the battery saved
+  save_solar: number;  // € the solar panels saved
+  missing: number;  // quarters of that day without a measurement
   accuracy: number | null;
 }
 
