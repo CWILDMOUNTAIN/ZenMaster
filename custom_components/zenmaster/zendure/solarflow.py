@@ -87,7 +87,7 @@ class ZendureSolarFlow(ZendureDevice, DistributionDevice):
         self.entities["output_limit"].update_range(0, abs(pwr_max))
         self.entities["input_limit"].update_range(0, abs(pwr_min))
         self.entities["charge_max_power"].update_range(0, abs(pwr_min))
-        self.charge_max_power: int = abs(pwr_min)
+        self.charge_max_power = abs(pwr_min)
         self.entities["charge_max_power"].update_value(self.charge_max_power)
         self._msg_update = 0.0
         self._silent = 0  # zenSDK rounds without an answer in a row
@@ -113,6 +113,18 @@ class ZendureSolarFlow(ZendureDevice, DistributionDevice):
         if self.device_task is not None:
             self.device_task.cancel()
         self._ble_close()
+
+    @property
+    def charge_max_power(self) -> int:
+        return -self.power_profile[1].power
+
+    @charge_max_power.setter
+    def charge_max_power(self, watts: int) -> None:
+        # set in the panel or restored: the plan charges at this power too, its floor and bands follow, and the fleet reorders
+        self.power_profile[1].power = -int(watts)
+        self.power_profile[1].__post_init__()
+        if self.on_invalidate is not None:
+            self.on_invalidate()
 
     def subentry_data(self) -> dict[str, Any]:
         return {**ZendureDevice.subentry_data(self), "batteries": self.battery_names, "allow_control": self.allow_control or self.calibrating, "off_grid_device": self.off_grid_device}
@@ -350,7 +362,7 @@ class ZendureSolarFlow(ZendureDevice, DistributionDevice):
                 self.config_changed()
             if (hub := self.driver.devices.get(bind)) is not None and hub.ace is not self:
                 hub.ace = self
-                hub.power_profile[1].power = self.charge_max_power
+                hub.power_profile[1].power = -self.charge_max_power
                 hub.power_profile[1].__post_init__()
 
         # update the batteries
