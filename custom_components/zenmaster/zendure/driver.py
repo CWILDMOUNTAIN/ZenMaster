@@ -354,10 +354,11 @@ class ZendureDriver(Driver):
         if not name.lower().startswith("zendure-"):
             return  # _http._tcp carries every web server on the network
         host = self.match_zeroconf(SimpleNamespace(name=name, host=ip))
-        # a known device follows its address on either serial, also when its local API does not answer
+        # a known device follows its address on either serial, also when its local API does not answer; a working address stays, a device on LAN and Wi-Fi announces both
         if host is not None and (d := self.device_by_serial(host["sn"])) is not None:
-            d.ip = ip
-            d.config_changed()  # a no-op for the subentry when nothing changed
+            if d.connection != ConnectionType.ZENSDK:
+                d.ip = ip
+                d.config_changed()  # a no-op for the subentry when nothing changed
             return
         if not (find := await self.probe(self.hass, ip)) or not (find["sn"] or find["device_id"]):
             if host is None:
