@@ -82,6 +82,7 @@ class ZendureSolarFlow(ZendureDevice, DistributionDevice):
         DistributionDevice.__init__(self, hass, data["sn"], [ProfileDischarge(pwr_max), ProfileCharge(pwr_min)], name, subentry_id)
         self.connection = ConnectionType.OFFLINE
         self.allow_control: bool = data.get("allow_control", True)  # on by default: off, the device only reports and stays out of the fleet
+        self.off_grid_device = data.get("off_grid_device", "")  # the consumer on the off-grid socket, as picked before the restart
         self.entities["output_limit"].update_range(0, abs(pwr_max))
         self.entities["input_limit"].update_range(0, abs(pwr_min))
         self.entities["charge_max_power"].update_range(0, abs(pwr_min))
@@ -112,7 +113,7 @@ class ZendureSolarFlow(ZendureDevice, DistributionDevice):
         self._ble_close()
 
     def subentry_data(self) -> dict[str, Any]:
-        return {**ZendureDevice.subentry_data(self), "batteries": self.battery_names, "allow_control": self.allow_control or self.calibrating}
+        return {**ZendureDevice.subentry_data(self), "batteries": self.battery_names, "allow_control": self.allow_control or self.calibrating, "off_grid_device": self.off_grid_device}
 
     # only created on the first report: which of these a device sends depends on its model and its wiring
     SENSORS: dict[str, tuple[type[HaEntity], str, dict[str, Any]]] = {
@@ -566,6 +567,12 @@ class ZendureHyper(ZendureSolarFlow):
         super().__init__(*args)
         # a Hyper keeps the Hyper BLE name, also when it calls itself solarFlowPro on the broker
         self.ble_name = f"Zen{self.sn[0]}{self.sn[2]}_{self.sn[-2:]}" if len(self.sn) >= 3 else None
+
+    def update_properties(self, payload: dict, now: float) -> None:
+        super().update_properties(payload, now)
+        # an autoModel other than 0 (a device automation, the meter mode) overrules the limits: set back to 0 when it comes in on a device we steer
+        if self.allow_control and (payload.get("properties") or {}).get("autoModel", 0):
+            self.properties_write({"autoModel": 0})
 
     def mqtt_power(self, watts: int) -> None:
         # a raised hems flag overrules the limits: lowered once, a next report raises it again if the device holds on to it
