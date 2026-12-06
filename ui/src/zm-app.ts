@@ -192,16 +192,17 @@ export class ZmApp extends LitElement {
       /* the live figures next to the logo, one tile each with its own colour (--c) and tint (--t) */
       /* the tiles keep their own width; only when even that does not fit they wrap, right-aligned */
       .kpis { margin-left: auto; display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; min-width: 0; }
-      .kpi { flex: none; position: relative; display: flex; flex-direction: column; justify-content: center; gap: 5px; min-width: 104px; height: 62px; padding: 9px 12px 11px; border-radius: 18px; background: linear-gradient(155deg, var(--zm-card) 45%, var(--t)); border: 1px solid var(--zm-border); box-shadow: var(--zm-shadow-sm); overflow: hidden; }
-      .kpi::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--c); opacity: 0.85; }
-      .kpi.wide { flex-direction: row; align-items: center; gap: 14px; }
+      .kpi { flex: none; position: relative; display: flex; flex-direction: column; justify-content: center; gap: 5px; min-width: 104px; height: 62px; padding: 9px 12px 11px 9px; border-radius: 18px; background: linear-gradient(155deg, var(--zm-card) 45%, var(--t)); border: 1px solid var(--zm-border); box-shadow: var(--zm-shadow-sm); overflow: hidden; }
+      .kpi::after { content: ''; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 0 3px 3px 0; background: var(--c); opacity: 0.85; }
+      .kpi.wide { flex-direction: row; align-items: flex-start; gap: 14px; padding-top: 12px; }  /* the label line level with the top of the stripe */
       .kpi .col { display: flex; flex-direction: column; gap: 8px; }
-      .kpi .h { display: flex; align-items: center; gap: 7px; font-family: var(--zm-font-body); font-size: var(--zm-fs-s); font-weight: 800; color: var(--zm-text-dim); }
+      .kpi .h { display: flex; align-items: center; gap: 7px; min-height: 16px; font-family: var(--zm-font-body); font-size: var(--zm-fs-s); font-weight: 800; color: var(--zm-text-dim); }
       .kpi .i { flex: none; width: 16px; height: 16px; border-radius: 6px; display: flex; align-items: center; justify-content: center; background: var(--t); color: var(--c); }
-      .kpi .s { margin-left: auto; padding-left: 8px; font-size: var(--zm-fs-s); font-weight: 800; text-transform: uppercase; letter-spacing: 0.07em; color: var(--zm-text-faint); }
       .kpi .v { font-family: var(--zm-font-display); font-weight: 600; font-size: var(--zm-fs-l); line-height: 1; letter-spacing: -0.01em; color: var(--c); }
       .kpi .v small { font-size: var(--zm-fs-s); font-weight: 500; color: var(--zm-text-dim); }
-      .kpi .ph { display: flex; flex-direction: column; gap: 1px; border-left: 1px solid var(--zm-border); padding-left: 14px; font-family: var(--zm-font-display); font-weight: 600; font-size: var(--zm-fs-s); line-height: 1.1; color: var(--c); }
+      .kpi .v.n { min-width: 7.5ch; font-variant-numeric: tabular-nums; }  /* a sign and five digits plus the unit, so the tile keeps its width */
+      .kpi .ph div { min-width: calc(20px + 5ch); font-variant-numeric: tabular-nums; }  /* a phase: its label, a sign and four digits */
+      .kpi .ph { display: flex; flex-direction: column; gap: 1px; font-family: var(--zm-font-display); font-weight: 600; font-size: var(--zm-fs-s); line-height: 1.1; color: var(--c); }
       .kpi .ph span { display: inline-block; width: 20px; font-family: var(--zm-font-body); font-size: var(--zm-fs-s); font-weight: 800; color: var(--zm-text-dim); }
       .zt { position: relative; display: flex; }
       .zpop { display: none; position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); z-index: 20; width: 210px; background: var(--zm-card); border: 1px solid var(--zm-border); border-radius: 14px; box-shadow: var(--zm-shadow); padding: 10px 12px; }
@@ -291,7 +292,7 @@ export class ZmApp extends LitElement {
   }
 
   // the popup of the saving tile: why this plan, the saving and the plan's cost on top, then one section per part with a heading
-  private _summary(save: string) {
+  private _summary(s: HeadStats) {
     const v = summaryView(this._plan?.explain?.summary, this._config);
     if (!v) return nothing;
     const ico = (body: unknown) => html`<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
@@ -305,7 +306,7 @@ export class ZmApp extends LitElement {
     const cell = (c: string, j: number, align: string) => html`<td class="${align[j] === 'r' ? 'r' : ''} ${j === 0 ? 'l0' : ''}">${c}</td>`;
     return html`<div class="zpop sum"><div class="zh">${t('ui.summary.title', 'Waarom dit plan')}</div>
       <div class="sn obj">${t('ui.summary.objective', "Goedkoopste plan: inkoop − verkoop + slijtage + comfortboete − restwaarde accu's")}</div>
-      <div class="big"><div><small>${t('ui.summary.saving', 'Besparing vandaag')}</small><b>€ ${save}</b></div>${v.cost ? html`<div><small>${v.cost[0]}</small><b>${v.cost[1]}</b></div>` : nothing}</div>
+      <div class="big"><div><small>${t('ui.summary.saving', 'Besparing vandaag')}</small><b>€ ${s.save}</b></div>${s.cost != null ? html`<div><small>${t('ui.summary.cost_today', 'Kosten vandaag')}</small><b>€ ${s.cost}</b></div>` : nothing}${s.costExpected != null ? html`<div><small>${t('ui.summary.cost_expected', 'Verwachte kosten vandaag')}</small><b>€ ${s.costExpected}</b></div>` : nothing}${v.cost ? html`<div><small>${v.cost[0]}</small><b>${v.cost[1]}</b></div>` : nothing}</div>
       <div class="cols">${v.sections.map((sec) => html`<div class="sec"><div class="sh">${ico(ICONS[sec.key])}${sec.title}</div>
         ${sec.rows.map(([l, r, sub]) => html`<div class="sr"><span>${l}</span><b>${r}</b></div>${(sub ?? []).map((x) => html`<div class="sn">${x}</div>`)}`)}
         ${sec.note && sec.rows.length ? html`<div class="sn">${sec.note}</div>` : nothing}
@@ -314,39 +315,36 @@ export class ZmApp extends LitElement {
     </div>`;
   }
 
-  // the header tiles: the meter with its phases, the fleet, solar with a hint per group, the saving and the consumers
+  // the header tiles: the meter with its phases, the fleet, solar with a hint per group, the consumers and the costs with the saving; the icon leads the label line
   private _kpis(s: HeadStats) {
     const icon = (body: unknown) => html`<span class="i"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${body}</svg></span>`;
+    // the cost tile's icon leads its first column: the costs, or the saving where there are none
+    const coin = icon(svg`<circle cx="12" cy="12" r="8.5"></circle><path d="M15 9.2a3.6 3.6 0 1 0 0 5.6M7.5 11h5M7.5 13h5"></path>`);
     return html`
       <div class="kpi wide" style="--c:${s.p1Color};--t:var(--zm-blue-soft)">
-        <div class="col">
-          <div class="h">${icon(svg`<rect x="4" y="3" width="16" height="18" rx="3"></rect><path d="M8 8h8M8 12h4"></path>`)}P1<span class="s">${s.p1Dir}</span></div>
-          <div class="v">${s.p1}<small> W</small></div>
-        </div>
+        <div class="col"><div class="h">${icon(svg`<rect x="4" y="3" width="16" height="18" rx="3"></rect><path d="M8 8h8M8 12h4"></path>`)}P1</div><div class="v n">${s.p1}<small> W</small></div></div>
         ${s.phases.length ? html`<div class="ph">${s.phases.map((v, i) => html`<div><span>L${i + 1}</span>${v}</div>`)}</div>` : nothing}
       </div>
-      <div class="kpi" style="--c:${s.powerColor};--t:var(--zm-teal-soft)">
-        <div class="h">${icon(svg`<path d="M13 2L4.5 13.5h6.5L10 22l9-12h-7z"></path>`)}${t('ui.app.power', 'Vermogen')}<span class="s">${t('ui.app.now', 'nu')}</span></div>
-        <div class="v">${s.power}<small> W</small></div>
+      <div class="kpi wide" style="--c:${s.powerColor};--t:var(--zm-teal-soft)">
+        <div class="col"><div class="h">${icon(svg`<path d="M13 2L4.5 13.5h6.5L10 22l9-12h-7z"></path>`)}${t('ui.app.power', 'Vermogen')}</div><div class="v n">${s.power}<small> W</small></div></div>
       </div>
       <div class="zt" tabindex="0">
-        <div class="kpi" style="--c:#f5a623;--t:var(--zm-amber-soft)">
-          <div class="h">${icon(svg`<circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M19 5l-1.4 1.4M6.4 17.6L5 19"></path>`)}${t('ui.app.solar', 'Zon')}<span class="s">${t('ui.app.now', 'nu')}</span></div>
-          <div class="v">${s.solar}<small> W</small></div>
+        <div class="kpi wide" style="--c:#f5a623;--t:var(--zm-amber-soft)">
+          <div class="col"><div class="h">${icon(svg`<circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M19 5l-1.4 1.4M6.4 17.6L5 19"></path>`)}${t('ui.app.solar', 'Zon')}</div><div class="v">${s.solar}<small> W</small></div></div>
         </div>
         ${s.panels.length ? html`<div class="zpop"><div class="zh">${t('ui.app.solar_groups', 'Zonnepanelen · nu')}</div>
           ${s.panels.map((p, i) => html`<div class="zr"><i style="background:${PANEL_COLORS[i % PANEL_COLORS.length]}"></i><span>${p.name}</span><b>${p.w}<small> W</small></b></div>`)}</div>` : nothing}
       </div>
-      <div class="zt" tabindex="0">
-        <div class="kpi" style="--c:#1fb89a;--t:var(--zm-teal-soft)">
-          <div class="h">${icon(svg`<circle cx="12" cy="12" r="8.5"></circle><path d="M15 9.2a3.6 3.6 0 1 0 0 5.6M7.5 11h5M7.5 13h5"></path>`)}${t('ui.app.savings', 'Besparing')}<span class="s">${t('ui.app.today', 'vandaag')}</span></div>
-          <div class="v">€${s.save}</div>
-        </div>
-        ${this._summary(s.save)}
+      <div class="kpi wide" style="--c:#f47a20;--t:var(--zm-orange-soft)">
+        <div class="col"><div class="h">${icon(svg`<path d="M9 7.5V3M15 7.5V3"></path><path d="M6 7.5h12v3.5a6 6 0 0 1-12 0z"></path><path d="M12 17v4"></path>`)}${t('ui.app.consumers', 'Verbruikers')}</div><div class="v">${s.cons}<small> W</small></div></div>
       </div>
-      <div class="kpi" style="--c:#f47a20;--t:var(--zm-orange-soft)">
-        <div class="h">${icon(svg`<path d="M9 7.5V3M15 7.5V3"></path><path d="M6 7.5h12v3.5a6 6 0 0 1-12 0z"></path><path d="M12 17v4"></path>`)}${t('ui.app.consumers', 'Verbruikers')}<span class="s">${t('ui.app.now', 'nu')}</span></div>
-        <div class="v">${s.cons}<small> W</small></div>
+      <div class="zt" tabindex="0">
+        <div class="kpi wide" style="--c:#1fb89a;--t:var(--zm-teal-soft)">
+          ${s.cost != null ? html`<div class="col"><div class="h">${coin}${t('ui.app.cost', 'Kosten')}</div><div class="v">€${s.cost}</div></div>` : nothing}
+          ${s.costExpected != null ? html`<div class="col"><div class="h">${t('ui.app.expected', 'Verwacht')}</div><div class="v">€${s.costExpected}</div></div>` : nothing}
+          <div class="col"><div class="h">${s.cost == null ? coin : nothing}${t('ui.app.savings', 'Besparing')}</div><div class="v">€${s.save}</div></div>
+        </div>
+        ${this._summary(s)}
       </div>`;
   }
 

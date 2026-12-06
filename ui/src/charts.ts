@@ -74,53 +74,45 @@ export function flowOption(d: any, C: ChartColors, left = 104) {
 export function cijLanesOption(d: any, C: ChartColors) {
   const cj = d.cij;
   const lbl = cj.dayLbl, zon = cj.solar30, accu = cj.accu30, net = cj.net30;
-  const tot = lbl.map((_: number, k: number) => Math.max(0.001, zon[k] + accu[k] + net[k]));
-  const zonP = zon.map((v: number, k: number) => +(v / tot[k] * 100).toFixed(1));
-  const accuP = accu.map((v: number, k: number) => +(v / tot[k] * 100).toFixed(1));
-  const netP = net.map((v: number, k: number) => +(v / tot[k] * 100).toFixed(1));
   const cZon = '#f5a623', cAccu = '#3aa0c9', cNet = '#e8645a', cAut = '#13967d', cSav = '#1fb89a', cAcc = '#f47a20';
-  const L = 126, R = 24, mixTop = 42, mixH = 128, laneH = 42, gap = 20, laneStart = mixTop + mixH + 46;
-  // the mix series names are also the legend entries, so they are looked up once
-  const mZon = t('ui.chart.solar', 'Zon'), mAccu = t('ui.chart.battery', 'Accu'), mNet = t('ui.chart.grid', 'Net');
-  const lanes = [
+  const L = 126, R = 24, laneH = 42, gap = 20, laneStart = 42;
+  // the cost lane carries three bars per day, three lanes high: what the grid cost, what the battery saved, what the panels saved; they are the legend
+  const mCost = t('ui.trend.cost', 'Kosten'), mBat = t('ui.trend.save_battery', 'Besparing accu'), mSol = t('ui.trend.save_solar', 'Besparing zon');
+  const lanes: { name: string; unit: string; data: number[]; color: string; extra?: [string, number[], string][] }[] = [
     { name: t('ui.trend.solar', 'Zonopbrengst'), unit: 'kWh', data: zon, color: cZon },
     { name: t('ui.trend.battery', 'Accu → huis'), unit: 'kWh', data: accu, color: cAccu },
     { name: t('ui.trend.import', 'Netinkoop'), unit: 'kWh', data: net, color: cNet },
     { name: t('ui.trend.autarky', 'Zelfvoorziening'), unit: '%', data: cj.aut30, color: cAut },
-    { name: t('ui.app.savings', 'Besparing'), unit: '€', data: cj.sav30, color: cSav },
+    { name: mCost, unit: '€', data: cj.cost30, color: cNet, extra: [[mBat, cj.savBat30, cAccu], [mSol, cj.savSol30, cZon]] },
     { name: t('ui.trend.accuracy', 'Forecast-acc.'), unit: '%', data: cj.acc30, color: cAcc },
   ];
+  // a day with quarters the cost log has no measurement for is shown faded
+  const faded = (data: number[]) => data.map((v, k) => (cj.miss30[k] ? { value: v, itemStyle: { opacity: 0.35 } } : v));
+  const eur = (v: number) => v.toFixed(2).replace('.', ',');
   const tcol = C.text, dcol = C.textDim;
   const xLab = { color: dcol, fontFamily: F, fontSize: 10, interval: 4, formatter: (v: any) => t('ui.trend.day_short', 'd{n}', { n: v }) };
-  const grids: any[] = [{ left: L, right: R, top: mixTop, height: mixH }];
-  const xAxes: any[] = [{ type: 'category', gridIndex: 0, data: lbl, axisLine: { lineStyle: { color: C.line } }, axisTick: { show: false }, axisLabel: { show: false } }];
-  const yAxes: any[] = [{ type: 'value', gridIndex: 0, min: 0, max: 100, interval: 50, axisLine: { show: false }, axisTick: { show: false }, splitLine: { lineStyle: { color: C.grid } }, axisLabel: { color: dcol, fontFamily: F, fontSize: 10, formatter: (v: number) => v + '%' } }];
-  const series: any[] = [
-    { name: mZon, type: 'bar', stack: 'mix', xAxisIndex: 0, yAxisIndex: 0, data: zonP, barWidth: '62%', itemStyle: { color: cZon } },
-    { name: mAccu, type: 'bar', stack: 'mix', xAxisIndex: 0, yAxisIndex: 0, data: accuP, itemStyle: { color: cAccu } },
-    { name: mNet, type: 'bar', stack: 'mix', xAxisIndex: 0, yAxisIndex: 0, data: netP, itemStyle: { color: cNet } },
-  ];
-  const graphic: any[] = [
-    { type: 'text', left: 12, top: mixTop + mixH / 2 - 15, style: { text: t('ui.trend.mix', 'Energiemix'), fill: tcol, font: '700 13px Nunito Sans' } },
-    { type: 'text', left: 12, top: mixTop + mixH / 2 + 2, style: { text: t('ui.trend.share', 'aandeel/dag'), fill: dcol, font: '11px Nunito Sans' } },
-  ];
-  lanes.forEach((ln, idx) => {
-    const gi = idx + 1, last = idx === lanes.length - 1, top = laneStart + idx * (laneH + gap);
-    grids.push({ left: L, right: R, top: top, height: laneH });
+  const grids: any[] = [], xAxes: any[] = [], yAxes: any[] = [], series: any[] = [], graphic: any[] = [];
+  let top = laneStart, costGi = 0;
+  lanes.forEach((ln, gi) => {
+    const last = gi === lanes.length - 1, h = ln.extra ? laneH * 3 : laneH;
+    if (ln.extra) costGi = gi;
+    grids.push({ left: L, right: R, top: top, height: h });
     xAxes.push({ type: 'category', gridIndex: gi, data: lbl, axisLine: { lineStyle: { color: C.line } }, axisTick: { show: false }, axisLabel: last ? xLab : { show: false } });
-    yAxes.push({ type: 'value', gridIndex: gi, min: 0, scale: true, axisLine: { show: false }, axisTick: { show: false }, splitLine: { show: false }, axisLabel: { show: false } });
-    series.push({ name: ln.name, type: 'bar', xAxisIndex: gi, yAxisIndex: gi, data: ln.data, barWidth: '62%', itemStyle: { color: ln.color, borderRadius: [2, 2, 0, 0] } });
-    graphic.push({ type: 'text', left: 12, top: top + laneH / 2 - 15, style: { text: ln.name, fill: tcol, font: '700 13px Nunito Sans' } });
-    graphic.push({ type: 'text', left: 12, top: top + laneH / 2 + 2, style: { text: t('ui.trend.per_day', '{unit}/dag', { unit: ln.unit }), fill: dcol, font: '11px Nunito Sans' } });
+    // the cost may go below zero, a day that earned money
+    yAxes.push({ type: 'value', gridIndex: gi, min: ln.extra ? undefined : 0, scale: true, axisLine: { show: false }, axisTick: { show: false }, splitLine: { show: false }, axisLabel: { show: false } });
+    const bars: [string, number[], string][] = [[ln.name, ln.data, ln.color], ...(ln.extra ?? [])];
+    bars.forEach(([name, data, color]) => series.push({ name, type: 'bar', xAxisIndex: gi, yAxisIndex: gi, data: ln.extra ? faded(data) : data, barWidth: ln.extra ? '22%' : '62%', itemStyle: { color, borderRadius: [2, 2, 0, 0] } }));
+    graphic.push({ type: 'text', left: 12, top: top + h / 2 - 15, style: { text: ln.name, fill: tcol, font: '700 13px Nunito Sans' } });
+    graphic.push({ type: 'text', left: 12, top: top + h / 2 + 2, style: { text: t('ui.trend.per_day', '{unit}/dag', { unit: ln.unit }), fill: dcol, font: '11px Nunito Sans' } });
+    top += h + gap;
   });
-  const savGi = 5;
-  yAxes.push({ type: 'value', gridIndex: savGi, min: 0, scale: true, axisLine: { show: false }, axisTick: { show: false }, splitLine: { show: false }, axisLabel: { show: false } });
-  series.push({ name: t('ui.trend.cumulative', 'Cumulatief'), type: 'line', xAxisIndex: savGi, yAxisIndex: yAxes.length - 1, data: cj.cum30, symbol: 'none', smooth: true, lineStyle: { color: cSav, width: 1.5, type: 'dotted' }, z: 6 });
+  yAxes.push({ type: 'value', gridIndex: costGi, min: 0, scale: true, axisLine: { show: false }, axisTick: { show: false }, splitLine: { show: false }, axisLabel: { show: false } });
+  series.push({ name: t('ui.trend.cumulative', 'Cumulatief'), type: 'line', xAxisIndex: costGi, yAxisIndex: yAxes.length - 1, data: cj.cum30, symbol: 'none', smooth: true, lineStyle: { color: cSav, width: 1.5, type: 'dotted' }, z: 6 });
   return {
     backgroundColor: 'transparent', animation: false, textStyle: { fontFamily: F, color: dcol },
-    legend: { top: 10, left: L, icon: 'roundRect', itemWidth: 11, itemHeight: 7, data: [mZon, mAccu, mNet], textStyle: { color: dcol, fontSize: 10, fontFamily: F } },
+    legend: { top: 10, left: L, icon: 'roundRect', itemWidth: 11, itemHeight: 7, data: [mCost, mBat, mSol], textStyle: { color: dcol, fontSize: 10, fontFamily: F } },
     axisPointer: { link: [{ xAxisIndex: 'all' }], type: 'line', lineStyle: { color: C.line, width: 1, type: 'dashed' } },
-    tooltip: { trigger: 'axis', ...tip(C), formatter: (ps: any) => { if (!ps || !ps.length) return ''; const k = ps[0].dataIndex; return '<b>' + t('ui.trend.day', 'Dag {n}', { n: lbl[k] }) + '</b>' + '<br/>' + t('ui.trend.tip_mix', 'Mix · zon {solar}% · accu {battery}% · net {grid}%', { solar: zonP[k], battery: accuP[k], grid: netP[k] }) + '<br/>' + t('ui.trend.tip_kwh', 'Zon {solar} · Accu {battery} · Net {grid} kWh', { solar: zon[k], battery: accu[k], grid: net[k] }) + '<br/>' + t('ui.trend.tip_kpi', 'Zelfvoorziening {autarky}% · Besparing €{savings} · Forecast {accuracy}%', { autarky: cj.aut30[k], savings: cj.sav30[k].toFixed(2).replace('.', ','), accuracy: cj.acc30[k] }); } },
+    tooltip: { trigger: 'axis', ...tip(C), formatter: (ps: any) => { if (!ps || !ps.length) return ''; const k = ps[0].dataIndex; return '<b>' + t('ui.trend.day', 'Dag {n}', { n: lbl[k] }) + '</b>' + '<br/>' + t('ui.trend.tip_kwh', 'Zon {solar} · Accu {battery} · Net {grid} kWh', { solar: zon[k], battery: accu[k], grid: net[k] }) + '<br/>' + t('ui.trend.tip_kpi', 'Zelfvoorziening {autarky}% · Besparing €{savings} · Forecast {accuracy}%', { autarky: cj.aut30[k], savings: eur(cj.sav30[k]), accuracy: cj.acc30[k] }) + '<br/>' + t('ui.trend.tip_cost', 'Kosten €{cost} · besparing accu €{battery} · zon €{solar}', { cost: eur(cj.cost30[k]), battery: eur(cj.savBat30[k]), solar: eur(cj.savSol30[k]) }) + (cj.miss30[k] ? '<br/>' + t('ui.trend.tip_missing', '{n} kwartieren zonder meting', { n: cj.miss30[k] }) : ''); } },
     grid: grids, xAxis: xAxes, yAxis: yAxes, graphic: graphic, series,
   };
 }

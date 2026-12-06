@@ -335,22 +335,30 @@ def ws_zendure_pair(hass, connection, msg):
 @websocket_api.async_response
 async def ws_get_history(hass, connection, msg):
     # Realised history per calendar day, from the recorder: the kWh aggregators give their daily delta,
-    # the savings sensor its daily gain, and savings_today its own first/last hour (forecast vs fact).
+    # and savings_today its own first/last hour (forecast vs fact). The money comes from the cost log.
     coord = _coordinator(hass)
     if coord is None:
         connection.send_error(msg["id"], "not_ready", "ZenMaster not ready yet")
         return
     dist = coord.distribution
     ids = {key: getattr(dist.entities.get(key), "entity_id", None) for key in
-           ("discharge_power_aggr", "charge_power_aggr", "grid_import_aggr", "grid_export_aggr", "savings", "savings_today")}
+           ("discharge_power_aggr", "charge_power_aggr", "grid_import_aggr", "grid_export_aggr", "savings_today")}
     panels = {p.power_entity for p in coord.forecast.solar_panels if p.power_entity}
     wanted = {e for e in ids.values() if e} | panels
+
+    # once: the days before the cost log from the recorder's hours; a pack's own panels picked as a solar panel are the overlap (Jan, 2026-12-06)
+    eid = lambda key: [e] if (e := getattr(dist.entities.get(key), "entity_id", None)) else []
+    own = {d: getattr(d.entities.get("solar_aggr"), "entity_id", None) for d in dist.devices}
+    picked = {power for power, _ in dist.solar_panels}
+    flows = {"import": eid("grid_import_aggr"), "export": eid("grid_export_aggr"), "charge": eid("charge_power_aggr"), "discharge": eid("discharge_power_aggr"), "solar": eid("house_solar_aggr"), "dc": [e for e in own.values() if e], "overlap": [e for d, e in own.items() if e and getattr(d.entities.get("solar"), "entity_id", None) in picked], "buy": eid("price_buy"), "sell": eid("price_sell"), "stored": eid("available_kwh")}
+    midnight = dt_util.start_of_local_day()
+    await coord.battery.costlog.backfill(hass, flows, midnight - timedelta(days=HISTORY_DAYS), midnight)
     if not wanted:
         connection.send_result(msg["id"], {"days": []})
         return
     # the day and hour statistics of the window, then one row per calendar day from them
     daily, hourly = await _history_stats(hass, ids, wanted)
-    connection.send_result(msg["id"], {"days": _history_days(daily, hourly, ids, panels)})
+    connection.send_result(msg["id"], {"days": _history_days(daily, hourly, ids, panels, coord.battery.costlog.days)})
 
 
 async def _history_stats(hass, ids, wanted):
@@ -366,8 +374,8 @@ async def _history_stats(hass, ids, wanted):
     return daily, hourly
 
 
-def _history_days(daily, hourly, ids, panels):
-    # per calendar day the solar, battery and grid energy, the autarky, the savings and how well the forecast held
+def _history_days(daily, hourly, ids, panels, costs):
+    # per calendar day the solar, battery and grid energy, the autarky, the cost log's money and how well the forecast held
     def day_of(row):
         return dt_util.as_local(stat_to_time(row.get("start"))).date()
 
@@ -389,7 +397,9 @@ def _history_days(daily, hourly, ids, panels):
     charge = gains(ids["charge_power_aggr"], "sum")
     net = gains(ids["grid_import_aggr"], "sum")
     export = gains(ids["grid_export_aggr"], "sum")
-    savings = gains(ids["savings"], "state")
+    # the cost log's days before today; today is not over yet
+    today = dt_util.now().date()
+    logged = {d for key in costs if (d := date.fromisoformat(key)) < today and (today - d).days <= HISTORY_DAYS}
 
     first_last = {}
     for row in hourly.get(ids["savings_today"] or "", []):
@@ -401,18 +411,25 @@ def _history_days(daily, hourly, ids, panels):
         slot[1] = float(value)
 
     out = []
-    for day in sorted(set(solar) | set(accu) | set(net) | set(savings)):
+    for day in sorted(set(solar) | set(accu) | set(net) | logged):
         imported = net.get(day, 0.0)
         # energy balance: what the house used is what came in minus what left again
         consumed = solar.get(day, 0.0) + imported + accu.get(day, 0.0) - export.get(day, 0.0) - charge.get(day, 0.0)
         planned, realised = first_last.get(day, (None, None))
+        # the quarters of that day the cost log has no measurement for: 92 or 100 on the days the clock changes
+        cost = costs.get(day.isoformat(), {})
+        start = dt_util.start_of_local_day(day)
+        quarters = int((dt_util.start_of_local_day(day + timedelta(days=1)) - start).total_seconds()) // 900
         out.append({
             "day": day.isoformat(),
             "solar": round(solar.get(day, 0.0), 1),
             "accu": round(accu.get(day, 0.0), 1),
             "net": round(imported, 1),
             "autarky": round(max(0.0, min(100.0, (consumed - imported) / consumed * 100)), 0) if consumed > 0 else None,
-            "savings": round(savings.get(day, 0.0), 2),
+            "cost": round(cost.get("cost", 0.0), 2),
+            "save_battery": round(cost.get("battery", 0.0), 2),
+            "save_solar": round(cost.get("solar", 0.0), 2),
+            "missing": quarters - int(cost.get("quarters", 0)),
             "accuracy": round(min(200.0, abs(realised / planned) * 100), 0) if planned else None,
         })
     return out[-HISTORY_DAYS:]

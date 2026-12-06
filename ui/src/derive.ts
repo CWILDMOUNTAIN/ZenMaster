@@ -199,10 +199,16 @@ export function chartData(plan: Plan, history?: HistoryDay[]): any {
   const hist = history ?? [];
   const sav30: number[] = [], aut30: number[] = [], cum30: number[] = [], dayLbl: number[] = [];
   const solar30: number[] = [], accu30: number[] = [], net30: number[] = [], acc30: number[] = [];
+  const cost30: number[] = [], savBat30: number[] = [], savSol30: number[] = [], miss30: number[] = [];
   let cum = 0;
   hist.forEach((h, k) => {
-    sav30.push(h.savings);
-    cum += h.savings;
+    // the savings are the cost log's: the battery's and the panels' together
+    sav30.push(+(h.save_battery + h.save_solar).toFixed(2));
+    cost30.push(h.cost);
+    savBat30.push(h.save_battery);
+    savSol30.push(h.save_solar);
+    miss30.push(h.missing);
+    cum += h.save_battery + h.save_solar;
     cum30.push(+cum.toFixed(2));
     aut30.push(h.autarky ?? 0);
     dayLbl.push(k + 1);
@@ -252,7 +258,7 @@ export function chartData(plan: Plan, history?: HistoryDay[]): any {
   const { a: fc7PriceA, b: fc7PriceB, n: fc7Known } = priceLines(168);
 
   const cij = {
-    sav30, aut30, cum30, dayLbl, solar30, accu30, net30, acc30,
+    sav30, aut30, cum30, dayLbl, solar30, accu30, net30, acc30, cost30, savBat30, savSol30, miss30,
     comp: { save: nl(save, 2) },
   };
 
@@ -276,7 +282,7 @@ export function chartData(plan: Plan, history?: HistoryDay[]): any {
   };
 }
 
-export interface HeadStats { p1: string; p1Color: string; p1Dir: string; phases: string[]; power: string; powerColor: string; solar: string; panels: { name: string; w: string }[]; save: string; cons: string; }
+export interface HeadStats { p1: string; p1Color: string; p1Dir: string; phases: string[]; power: string; powerColor: string; solar: string; panels: { name: string; w: string }[]; save: string; cost: string | null; costExpected: string | null; cons: string; }
 export function headStats(d: any, hass?: any, config?: any): HeadStats {
   const i = d.NOW;
   const consNow = d.consumers.reduce((a: number, c: any) => a + c.power[i], 0);
@@ -288,6 +294,8 @@ export function headStats(d: any, hass?: any, config?: any): HeadStats {
   let panels: { name: string; w: string }[] = [];
   let solar = d.solar[i];
   let save = d.cij.comp.save;
+  let cost: string | null = null;  // what the cost log booked since midnight; only in HA
+  let costExpected: string | null = null;  // that plus the plan over the rest of today; only in HA
   const stateW = (id: string | undefined) => stateNum(hass, id);
   if (hass && config) {
     // the P1 meter, straight from the two sensors the distribution publishes: import minus export
@@ -315,6 +323,10 @@ export function headStats(d: any, hass?: any, config?: any): HeadStats {
     // the saving comes from the backend: realised since midnight plus the plan's margin over the rest of today
     const booked = stateW(config.distribution?.savings_today);
     if (booked != null) save = nl(booked, 2);
+    const spent = stateW(config.distribution?.cost_today);
+    if (spent != null) cost = nl(spent, 2);
+    const due = stateW(config.distribution?.cost_expected);
+    if (due != null) costExpected = nl(due, 2);
   }
   return {
     p1: nl(p1 * 1000, 0),
@@ -326,6 +338,8 @@ export function headStats(d: any, hass?: any, config?: any): HeadStats {
     solar: nl(solar * 1000, 0),
     panels,
     save,
+    cost,
+    costExpected,
     cons: nl(cons * 1000, 0),
   };
 }

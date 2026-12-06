@@ -1,7 +1,7 @@
 """Distribution unit tests: fleet dispatch over contract fakes with simulated time."""
 
 import asyncio
-from datetime import datetime
+from datetime import datetime, timezone
 from types import SimpleNamespace
 
 import numpy as np
@@ -919,3 +919,40 @@ def test_a_battery_out_of_the_fleet_is_out_of_the_plan() -> None:
     _solve(dist, [0.05] * 96, [0.0] * 96 + [0.50] * 96)
     u = _unit(dist, out)
     assert sum(_series(u.charge)) + sum(_series(u.discharge)) == pytest.approx(0.0, abs=1e-6)
+
+
+async def test_the_cost_log_books_one_quarter_and_leaves_a_gap_missing() -> None:
+    # 1 kWh imported in the quarter 10:00-10:15 is booked on 10:00; a measurement over a gap of two quarters is not booked (Jan, 2026-12-06)
+    dist = make_distribution([])
+    lp = LpSolver(lambda *args, **kwargs: None)
+    lp.init([dist.solver_entry])
+    # the column arrays a run makes before the entries' prerun
+    lp.cost, lp.lower, lp.upper = (np.zeros(len(lp._columns) * lp.horizon) for _ in range(3))
+    for column in lp._columns:
+        column.init(lp)
+    lp.price_buy, lp.price_sell = SimpleNamespace(data=np.full(220, 0.30)), SimpleNamespace(data=np.full(220, 0.10))
+    lp.globals["price_valid"], lp.hass = True, None
+    now = datetime(2026, 12, 6, 10, 15, tzinfo=timezone.utc)
+    for key in ("charge_power", "discharge_power", "grid_import", "grid_export", "house_solar"):
+        dist.entities[f"{key}_aggr"]._attr_native_value = 0.0
+
+    async def settle(imported: float, quarter: int) -> None:
+        dist.entities["grid_import_aggr"]._attr_native_value = imported
+        lp.settle, lp._last_slot = quarter, int(now.timestamp()) // 900
+        await dist.solver_entry.entry_prerun(lp, now)
+
+    await settle(0.0, 11)
+    await settle(1.0, 11)
+    await settle(3.0, 10)
+    log = dist.solver_entry.costlog
+    assert [(q["start"], q["import"], q["cost"]) for q in log.quarters] == [(int(datetime(2026, 12, 6, 10, 0, tzinfo=timezone.utc).timestamp()), 1.0, 0.3)]
+    assert dist.entities["cost_today"].state == pytest.approx(0.3)
+
+
+def test_the_expected_cost_is_the_booked_cost_plus_the_plan_over_the_rest_of_today() -> None:
+    # 1.00 booked today; the plan still sells 4 kWh at 40 cent before midnight
+    dist = make_distribution([])
+    dist.solver_entry._now = datetime(2026, 1, 1, 20, 0)
+    dist.solver_entry.costlog.days["2026-01-01"] = {"cost": 1.0, "battery": 0.0, "solar": 0.0, "quarters": 80}
+    _postrun(dist, [0.0] * 4, [4.0] * 4, [0.40] * 4)
+    assert dist.entities["cost_expected"].state == pytest.approx(1.0 - 4.0 * 0.40)
