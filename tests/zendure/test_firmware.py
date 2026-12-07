@@ -68,7 +68,7 @@ def account(devices: dict) -> tuple:
         calls.append((base, path))
         if devices[base] is None:
             raise ValueError(f"{base}: login refused")
-        return {"/auth/app/token": {"accessToken": "tok"}, "/productModule/device/queryDeviceListByConsumerId": devices[base]}.get(path, {**ENTRY, "server": base})
+        return {"/auth/app/token": {"accessToken": "tok"}, "/productModule/device/queryDeviceListByConsumerId": devices[base], "/api/haSecret": f"token of {base}"}.get(path, {**ENTRY, "server": base})
 
     return calls, post
 
@@ -79,6 +79,12 @@ async def test_the_catalog_comes_from_the_test_server_when_production_has_no_dev
         calls, driver.catalog._post = account({BASES["app"]: production, BASES["pre"]: [{"id": 7, "snNumber": "HED4NENBN470562"}]})
         await driver.catalog.refresh()
         assert driver.catalog.entries["HED4NENBN470562"]["server"] == BASES["pre"] and calls[-1] == (BASES["pre"], "/ota/batch/firmware")
+
+
+async def test_the_token_comes_from_the_server_that_lists_the_devices() -> None:
+    driver = make_driver()
+    calls, driver.catalog._post = account({BASES["app"]: [], BASES["pre"]: [{"id": 7, "snNumber": "HED4NENBN470562"}]})
+    assert await driver.catalog.ha_secret() == f"token of {BASES['pre']}" and calls[-1] == (BASES["pre"], "/api/haSecret")
 
 
 async def test_production_wins_when_it_lists_devices() -> None:

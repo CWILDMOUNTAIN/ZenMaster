@@ -52,30 +52,38 @@ class FirmwareCatalog:
         self.driver = driver
         self.entries: dict[str, dict] = {}  # serial -> ota/batch/firmware answer
 
-    async def _post(self, base: str, path: str, body: dict, token: str | None) -> Any:
-        # every account call is a JSON POST with the bearer token in Blade-Auth; without appVersion the server refuses
+    async def _post(self, base: str, path: str, body: dict | None, token: str | None) -> Any:
+        # every account call is a JSON POST with the bearer token in Blade-Auth, a GET without a body; without appVersion the server refuses
         headers = {"Content-Type": "application/json", "Accept-Language": "en-EN", "appVersion": "4.3.1", "User-Agent": USER_AGENT, "Accept": "*/*", "Blade-Auth": f"bearer {token or '(null)'}"}
-        async with async_get_clientsession(self.driver.hass).post(base + path, json=body, headers=headers, timeout=ClientTimeout(total=30)) as response:
+        async with async_get_clientsession(self.driver.hass).request("GET" if body is None else "POST", base + path, json=body, headers=headers, timeout=ClientTimeout(total=30)) as response:
             res = await response.json(content_type=None)
         if not res.get("success") or (data := res.get("data")) is None:
             raise HomeAssistantError(f"Zendure account {path}: code {res.get('code')} {res.get('msg')}")
         return data
 
-    async def refresh(self) -> None:
-        # log in, list the account's devices and ask the firmware list for each
+    async def _login(self) -> tuple[str, str, list]:
+        # the server, the token and the account's devices: production first; the test environment when production refuses the login or lists no devices; neither: the last error
         login = {"account": self.driver.account, "password": self.driver.account_psw, "appId": APP_ID, "appType": "iOS", "grantType": "password", "tenantId": ""}
-        # production first; the test environment when production refuses the login or lists no devices; neither: the last error
         error = None
         for base in BASES.values():
             try:
                 token = (await self._post(base, "/auth/app/token", login, None))["accessToken"]
                 if devices := await self._post(base, "/productModule/device/queryDeviceListByConsumerId", {}, token):
-                    break
+                    return base, token, devices
             except Exception as err:
                 error = err
-        else:
-            if error is not None:
-                raise error
+        if error is not None:
+            raise error
+        return base, token, []
+
+    async def ha_secret(self) -> Any:
+        # the account's Home Assistant token, the one the app shows under Developer
+        base, token, _ = await self._login()
+        return await self._post(base, "/api/haSecret", None, token)
+
+    async def refresh(self) -> None:
+        # log in, list the account's devices and ask the firmware list for each
+        base, token, devices = await self._login()
         entries = {}
         for d in devices:
             if sn := d.get("snNumber"):

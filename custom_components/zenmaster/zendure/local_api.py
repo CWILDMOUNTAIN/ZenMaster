@@ -144,6 +144,21 @@ async def connect(driver: ZendureDriver) -> None:
         data[f"{DOMAIN}_zendure_api"] = True
         driver.hass.http.register_view(ZendureApiView(driver.hass))
 
+    # no token yet: fetched once with the account and stored; the driver's token route runs on it right after this
+    if not driver.apptoken and driver.account and driver.account_psw:
+        try:
+            token = await driver.catalog.ha_secret()
+        except Exception as err:
+            _LOGGER.warning("Zendure token from the account: %s", err)
+        else:
+            # the answer's data is taken as the token when it is a string
+            if not isinstance(token, str) or not token:
+                _LOGGER.warning("Zendure token from the account: no token in the answer")
+            else:
+                driver.apptoken = token
+                if driver.on_save is not None:
+                    await driver.on_save(driver)
+
     # the firmware catalog of the account: once now, then weekly
     if driver.account and driver.account_psw:
         driver.hass.async_create_task(_firmware_check(driver))

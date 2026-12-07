@@ -14,6 +14,7 @@ from custom_components.zenmaster.zendure.device import ConnectionType
 from custom_components.zenmaster.zendure.driver import ZendureDriver
 from custom_components.zenmaster.zendure.firmware import esp_version
 from custom_components.zenmaster.zendure.local_api import answer, firmware_file, hems_id, local
+from custom_components.zenmaster.zendure.local_api import connect as local_connect
 from test_broker import connect, published, read, start
 from test_broker import make_driver as broker_driver
 
@@ -103,6 +104,42 @@ def test_account_is_saved_from_the_panel_and_loaded_at_setup() -> None:
     back = make_driver()
     config.deserialize(back, back.CONFIG)
     assert (back.account, back.account_psw) == ("me@example.com", "pw")
+
+
+
+def account_driver(secret) -> tuple[ZendureDriver, list, list]:
+    # a driver with an account whose token call answers secret (an exception is raised); the asks and the saves recorded, the firmware check left out
+    driver, asked, saved = make_driver(), [], []
+    driver.account, driver.account_psw = "me@example.com", "pw"
+    driver.hass.async_create_task = lambda coro: coro.close()
+
+    async def ha_secret():
+        asked.append(1)
+        if isinstance(secret, Exception):
+            raise secret
+        return secret
+
+    async def on_save(d):
+        saved.append(d.apptoken)
+
+    driver.catalog.ha_secret, driver.on_save = ha_secret, on_save
+    return driver, asked, saved
+
+
+async def test_the_token_is_fetched_once_with_the_account_and_stored() -> None:
+    driver, asked, saved = account_driver("dG9rZW4=")
+    await local_connect(driver)
+    assert driver.apptoken == "dG9rZW4=" and saved == ["dG9rZW4="]
+    # a stored token: no login on the next connect
+    await local_connect(driver)
+    assert asked == [1] and saved == ["dG9rZW4="]
+
+
+async def test_no_token_from_the_account_warns_and_carries_on(caplog) -> None:
+    for secret in (ValueError("login refused"), {"no": "string"}):
+        driver, asked, saved = account_driver(secret)
+        await local_connect(driver)
+        assert asked == [1] and saved == [] and driver.apptoken == "" and "Zendure token from the account" in caplog.text
 
 
 def test_api_answers_only_known_devices() -> None:
