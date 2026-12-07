@@ -84,7 +84,7 @@ class Distribution(EntityDevice):
         self.solar = 0  # W the solar panels make now, set by the coordinator
         self.solar_panels: list[tuple[str, str]] = []  # set by the coordinator: per solar panel its power entity and derate entity
         self.consumers: list = []  # set by the coordinator: its consumers, judged by the phase detection too
-        self.allow_export = True  # entity value: off means the panels are throttled so the meter does not export
+        self.allow_export = True  # entity value: off means the batteries never deliver to the grid, only solar is exported
         self.max_kw: float = 17.0
         self.phases: int = 3  # the phases of the grid connection: 1 puts the whole connection on L1
         self.max_output: int = 0  # W the fleet may deliver to the house in total; 0 = no cap, 800 for Germany
