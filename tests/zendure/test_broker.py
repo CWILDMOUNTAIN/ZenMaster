@@ -7,10 +7,15 @@ import struct
 from types import SimpleNamespace
 
 import pytest
+from paho.mqtt.packettypes import PacketTypes
+from paho.mqtt.reasoncodes import ReasonCode
 
 from conftest import fake_hass
+from custom_components.zenmaster.config import Config
+from custom_components.zenmaster.coordinator import Coordinator
 from custom_components.zenmaster.distribution import Distribution
-from custom_components.zenmaster.zendure.broker import CIPHERS, ZendureBroker, masked, packet, text
+from custom_components.zenmaster.zendure.broker import CIPHERS, PORT, ZendureBroker, masked, packet, text
+from custom_components.zenmaster.zendure.device import ConnectionType
 from custom_components.zenmaster.zendure.driver import ZendureDriver
 
 
@@ -238,3 +243,61 @@ def test_raw_log_masks_a_secret_with_an_escaped_quote_and_a_backslash() -> None:
     # the whole JSON string goes, escapes included; the fields next to it stay
     payload = json.dumps({"ssid": "home", "password": 'pa"ss\\wo"rd-tail', "token": 'to\\"ken', "sn": "X"})
     assert masked(payload) == '{"ssid": "home", "password": "***", "token": "***", "sn": "X"}'
+
+
+def connection_driver(free: bool) -> tuple[ZendureDriver, list, list]:
+    # the own broker's start and the client to another broker, recorded instead of opened; free: the own port is not taken
+    driver, started, clients = make_driver({}), [], []
+
+    async def start(host):
+        started.append(host)
+        return free
+
+    driver.broker.start = start
+    driver._add_mqtt_client = lambda conn, host, port, *a: clients.append((host, port))
+    return driver, started, clients
+
+
+async def test_the_choice_drives_the_connection() -> None:
+    # internal: the own broker on HA's address; external: a client to the configured broker, which the devices are sent to
+    driver, started, clients = connection_driver(True)
+    await driver.connect()
+    assert driver.mqtt_connection == "internal" and started == ["127.0.0.1"] and clients == []
+    assert driver.broker_host == "127.0.0.1" and driver.status == f"listening on 127.0.0.1:{PORT}"
+    driver.mqtt_connection, driver.mqtt_host = "external", "10.0.0.5"
+    await driver.connect()
+    assert started == ["127.0.0.1"] and clients == [("10.0.0.5", 1883)] and driver.broker_host == "10.0.0.5"
+
+
+async def test_a_taken_port_switches_to_the_broker_there_and_stores_it() -> None:
+    driver, started, clients = connection_driver(False)
+    config = Config()
+    driver.on_save = lambda d: Coordinator._driver_save(SimpleNamespace(config=config), d)
+    await driver.connect()
+    assert started == ["127.0.0.1"] and clients == [("127.0.0.1", 1883)]
+    assert (driver.mqtt_connection, driver.mqtt_host, driver.status) == ("external", "127.0.0.1", f"port {PORT} on 127.0.0.1 is taken, switched to the broker there")
+    assert {k: config.payload["zendure"][k] for k in ("mqtt_connection", "mqtt_host", "mqtt_port")} == {"mqtt_connection": "external", "mqtt_host": "127.0.0.1", "mqtt_port": 1883}
+
+
+async def test_an_older_setting_with_a_broker_stays_external() -> None:
+    # stored before the choice existed: only the broker address
+    driver, started, clients = connection_driver(True)
+    (config := Config()).payload = {"zendure": {"mqtt_host": "10.0.0.5", "mqtt_port": 1884}}
+    config.deserialize(driver, driver.CONFIG)
+    await driver.connect()
+    assert driver.mqtt_connection == "external" and started == [] and clients == [("10.0.0.5", 1884)]
+
+
+def test_the_status_keeps_a_refusal_and_shows_an_unreachable_broker() -> None:
+    # paho calls on_disconnect right after a refused CONNACK, and on_connect_fail when the broker is not reached
+    driver = make_driver({})
+    driver.mqtt_host = "10.0.0.5"
+    client = SimpleNamespace(subscribe=lambda *a: None, publish=lambda *a: None)
+    driver._on_mqtt_connect(client, ConnectionType.LOCAL, None, ReasonCode(PacketTypes.CONNACK, "Not authorized"), None)
+    driver._on_mqtt_disconnect(client, ConnectionType.LOCAL, None, ReasonCode(PacketTypes.DISCONNECT, "Unspecified error"), None)
+    assert driver.status == "refused by 10.0.0.5:1883: Not authorized"
+    driver._on_mqtt_connect_fail(client, ConnectionType.LOCAL)
+    assert driver.status == "10.0.0.5:1883 unreachable"
+    driver._on_mqtt_connect(client, ConnectionType.LOCAL, None, ReasonCode(PacketTypes.CONNACK, "Success"), None)
+    driver._on_mqtt_disconnect(client, ConnectionType.LOCAL, None, ReasonCode(PacketTypes.DISCONNECT, "Unspecified error"), None)
+    assert driver.status == "disconnected from 10.0.0.5:1883: Unspecified error"

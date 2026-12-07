@@ -131,6 +131,7 @@ class Coordinator:
         for driver in self.drivers.values():
             driver.on_discovered = partial(self.discovered, kind=driver.id)
         local(self.drivers["zendure"])  # ZenMaster's local extras on the Zendure driver
+        self.drivers["zendure"].on_save = self._driver_save  # the Zendure driver stores the switch to the broker that holds its port
         self._browser: AsyncServiceBrowser | None = None  # mDNS for every driver's service types
         self.battery = DistributionEntry(self.distribution)  # the fleet in the LP; owns the plan-driven mode and the savings
         self.prices = DynamicPrice()
@@ -493,6 +494,11 @@ class Coordinator:
         for c in self.consumers:
             c.device_save(devices.setdefault(c.device_id, {}))
             self.persist_consumer(c)
+        await self.config.save()
+
+    async def _driver_save(self, driver) -> None:
+        # a driver's settings it changed itself, stored the way the settings tab stores them
+        self.config.serialize(driver, driver.id, self.config.payload)
         await self.config.save()
 
     def track(self, entity_id: str, callback: Callable[[float], None], factor: float | None = None, phase: Phase = Phase.all, keep: bool = False, back: bool = False, raw: bool = False) -> None:

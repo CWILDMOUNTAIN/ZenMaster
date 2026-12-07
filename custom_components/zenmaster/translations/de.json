@@ -750,11 +750,35 @@
       },
       "broker_host": {
         "name": "Broker",
-        "description": "Wohin die Geräte berichten: Home Assistant selbst oder der Broker unter Experte"
+        "description": "Wohin die Geräte berichten: Home Assistant selbst, auf seiner eigenen LAN-Adresse"
       },
       "apptoken": {
         "name": "Home-Assistant-Token",
         "description": "Aus der Zendure-App: Einstellungen, Entwickler."
+      },
+      "mqtt_connection": {
+        "name": "Verbindung",
+        "description": "Intern: Home Assistant ist selbst der Broker. Extern: ein anderer Broker, etwa das EMQX-Add-on"
+      },
+      "status": {
+        "name": "Status",
+        "description": "Ob die Verbindung funktioniert, oder warum nicht"
+      },
+      "mqtt_host": {
+        "name": "Broker-Adresse",
+        "description": "Hostname oder IP-Adresse des externen Brokers"
+      },
+      "mqtt_port": {
+        "name": "Broker-Port",
+        "description": "Port des externen Brokers, meist 1883"
+      },
+      "mqtt_user": {
+        "name": "Broker-Benutzer",
+        "description": "Benutzername auf dem externen Broker"
+      },
+      "mqtt_psw": {
+        "name": "Broker-Passwort",
+        "description": "Passwort auf dem externen Broker; in Home Assistant gespeichert"
       }
     },
     "section": {
@@ -812,6 +836,10 @@
       "account_env": {
         "app": "Produktion",
         "pre": "Test (Beta)"
+      },
+      "mqtt_connection": {
+        "internal": "Intern",
+        "external": "Extern"
       }
     },
     "ui": {

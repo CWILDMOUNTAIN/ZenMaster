@@ -29,7 +29,7 @@ ZenMaster runs its own MQTT broker for the Zendure devices, on port 8883 with TL
 - While a battery is being paired over Bluetooth, it may connect from a new address for ten minutes.
 
 > [!WARNING]
-> If another broker already holds port 8883 (for example the EMQX add-on), ZenMaster cannot start its broker and shows a notification. Stop that broker, or enter it in the Zendure settings. If you keep EMQX 6, see [EMQX 6 setup for Zendure devices](https://github.com/FireSon/ZenMaster/blob/main/docs/emqx6-zendure-setup.md).
+> If another broker already holds port 8883 (for example the EMQX add-on), ZenMaster cannot start its broker and shows a notification. It then switches the Zendure setting Connection to External, with that broker on Home Assistant's own address, and Status shows whether it connects. To use the own broker again, stop that broker and set Connection back to Internal. If you keep EMQX 6, see [EMQX 6 setup for Zendure devices](https://github.com/FireSon/ZenMaster/blob/main/docs/emqx6-zendure-setup.md).
 
 ## Planning
 
