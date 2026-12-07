@@ -842,6 +842,7 @@
         "external": "Zewnętrzne"
       },
       "status": {
+        "connecting": "Łączenie",
         "listening": "Nasłuchuje",
         "port_taken": "Port zajęty, przełączono na tamtejszy broker",
         "connected": "Połączono",

@@ -266,7 +266,7 @@ async def test_the_choice_drives_the_connection() -> None:
     assert driver.broker_host == "127.0.0.1" and driver.status == "listening"
     driver.mqtt_connection, driver.mqtt_host = "external", "10.0.0.5"
     await driver.connect()
-    assert started == ["127.0.0.1"] and clients == [("10.0.0.5", 1883)] and driver.broker_host == "10.0.0.5"
+    assert started == ["127.0.0.1"] and clients == [("10.0.0.5", 1883)] and driver.broker_host == "10.0.0.5" and driver.status == "connecting"
 
 
 async def test_a_taken_port_switches_to_the_broker_there_and_stores_it() -> None:

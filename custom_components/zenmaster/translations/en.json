@@ -842,6 +842,7 @@
         "external": "External"
       },
       "status": {
+        "connecting": "Connecting",
         "listening": "Listening",
         "port_taken": "Port taken, switched to the broker there",
         "connected": "Connected",

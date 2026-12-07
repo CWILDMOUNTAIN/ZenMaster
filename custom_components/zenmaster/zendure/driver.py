@@ -122,7 +122,7 @@ class ZendureDriver(Driver):
         ConfigField("id", {"text": {}}, cast=str, is_key=True, readonly=True),
         # the own broker or another one, and whether that connection works, shown; connect sets it
         ConfigField("mqtt_connection", {"select": {"options": [{"value": "internal", "label": "Internal"}, {"value": "external", "label": "External"}]}}, cast=str),
-        ConfigField("status", {"select": {"options": [{"value": "listening", "label": "Listening"}, {"value": "port_taken", "label": "Port taken, switched to the broker there"}, {"value": "connected", "label": "Connected"}, {"value": "refused", "label": "Login refused"}, {"value": "disconnected", "label": "Disconnected"}, {"value": "unreachable", "label": "Unreachable"}]}}, cast=str, required=False, readonly=True),
+        ConfigField("status", {"select": {"options": [{"value": "connecting", "label": "Connecting"}, {"value": "listening", "label": "Listening"}, {"value": "port_taken", "label": "Port taken, switched to the broker there"}, {"value": "connected", "label": "Connected"}, {"value": "refused", "label": "Login refused"}, {"value": "disconnected", "label": "Disconnected"}, {"value": "unreachable", "label": "Unreachable"}]}}, cast=str, required=False, readonly=True),
         ConfigField("broker_host", {"text": {}}, cast=str, required=False, readonly=True, visible_when={"mqtt_connection": "internal"}),  # where the devices are sent, shown; connect sets it
         ConfigField("apptoken", {"text": {"type": "password"}}, cast=str, required=False),
         # the other broker, when the connection is external
@@ -181,8 +181,9 @@ class ZendureDriver(Driver):
         # disconnect first
         await self.unload()
 
-        # an older setting has no choice yet: a configured broker stays external, else the own one
+        # an older setting has no choice yet: a configured broker stays external, else the own one; the outcome follows
         self.mqtt_connection = self.mqtt_connection or ("external" if self.mqtt_host else "internal")
+        self.status = "connecting"
 
         # the addresses the devices get: the broker in the platform config and at pairing
         self.local_ip = (await self._lan_address())[0]

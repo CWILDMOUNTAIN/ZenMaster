@@ -842,6 +842,7 @@
         "external": "Extern"
       },
       "status": {
+        "connecting": "Verbinden",
         "listening": "Luistert",
         "port_taken": "Poort bezet, overgeschakeld naar de broker daar",
         "connected": "Verbonden",
