@@ -753,7 +753,7 @@
         "description": "Depuis l'application Zendure : Paramètres, Développeur."
       },
       "mqtt_connection": {
-        "name": "Connexion",
+        "name": "Broker",
         "description": "Interne : Home Assistant est lui-même le broker. Externe : un autre broker, comme le module complémentaire EMQX"
       },
       "status": {

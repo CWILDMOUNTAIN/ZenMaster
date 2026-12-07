@@ -753,7 +753,7 @@
         "description": "Z aplikacji Zendure: Ustawienia, Programista."
       },
       "mqtt_connection": {
-        "name": "Połączenie",
+        "name": "Broker",
         "description": "Wewnętrzne: Home Assistant sam jest brokerem. Zewnętrzne: inny broker, np. dodatek EMQX"
       },
       "status": {

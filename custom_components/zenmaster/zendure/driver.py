@@ -123,8 +123,8 @@ class ZendureDriver(Driver):
         # the own broker or another one, and whether that connection works, shown; connect sets it
         ConfigField("mqtt_connection", {"select": {"options": [{"value": "internal", "label": "Internal"}, {"value": "external", "label": "External"}]}}, cast=str),
         ConfigField("status", {"select": {"options": [{"value": "connecting", "label": "Connecting"}, {"value": "listening", "label": "Listening"}, {"value": "port_taken", "label": "Port taken, switched to the broker there"}, {"value": "connected", "label": "Connected"}, {"value": "refused", "label": "Login refused"}, {"value": "disconnected", "label": "Disconnected"}, {"value": "unreachable", "label": "Unreachable"}]}}, cast=str, required=False, readonly=True),
-        ConfigField("broker_host", {"text": {}}, cast=str, required=False, readonly=True, visible_when={"mqtt_connection": "internal"}),  # where the devices are sent, shown; connect sets it
-        ConfigField("apptoken", {"text": {"type": "password"}}, cast=str, required=False),
+        ConfigField("broker_host", {"text": {}}, cast=str, required=False, readonly=True, hidden=True),  # where the devices are sent, for the pairing in the panel; connect sets it
+        ConfigField("apptoken", {"text": {"type": "password"}}, cast=str, required=False, hidden=True),
         # every raw MQTT message in a log file
         ConfigField("mqtt_log", {"boolean": {}}, cast=bool),
         # the other broker, when the connection is external

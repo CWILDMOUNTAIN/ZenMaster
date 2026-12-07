@@ -753,7 +753,7 @@
         "description": "Uit de Zendure-app: Instellingen, Ontwikkelaar."
       },
       "mqtt_connection": {
-        "name": "Verbinding",
+        "name": "Broker",
         "description": "Intern: Home Assistant is zelf de broker. Extern: een andere broker, zoals de EMQX-add-on"
       },
       "status": {
