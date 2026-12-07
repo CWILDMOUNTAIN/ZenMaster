@@ -451,6 +451,9 @@
       },
       "direct": {
         "name": "Direct starten"
+      },
+      "allow_export": {
+        "name": "Teruglevering accu"
       }
     },
     "time": {
@@ -699,7 +702,7 @@
       },
       "derate_entity": {
         "name": "Begrenzing",
-        "description": "Number-entiteit waarmee de omvormer begrensd wordt; leeg betekent niet begrenzen."
+        "description": "Number of switch waarmee de omvormer wordt teruggeregeld als het plan zonnestroom laat liggen, zoals bij een negatieve inkoopprijs; leeg betekent niet begrenzen."
       },
       "solver": {
         "name": "Solver",

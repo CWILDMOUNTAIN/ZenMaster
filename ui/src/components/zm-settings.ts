@@ -34,9 +34,9 @@ export class ZmSettings extends LitElement {
       <div class="grid">
         ${groups.map((k) => {
           const m = GROUP_META[k] ?? { title: k, tag: '', icon: '' };
-          const fields = this.schema![k].filter((f) => !f.is_key && !f.expert && !(f.readonly && f.selector?.entity));
+          const fields = this.schema![k].filter((f) => !f.is_key && !(f.readonly && f.selector?.entity));
           // the ZenMaster card carries the dynamic price in a section of its own; those fields read and save on the price entry
-          if (k === 'distribution') fields.push(...(this.schema!['price'] ?? []).filter((f) => !f.is_key && !f.expert && !(f.readonly && f.selector?.entity)).map((f) => ({ ...f, entry: 'price', section_key: 'price' })));
+          if (k === 'distribution') fields.push(...(this.schema!['price'] ?? []).filter((f) => !f.is_key && !(f.readonly && f.selector?.entity)).map((f) => ({ ...f, entry: 'price', section_key: 'price' })));
           return html`<zm-group .entry=${k} .fields=${fields} .config=${this.config} .hass=${this.hass} heading=${t(`ui.group.${k}.title`, m.title)} tag=${t(`ui.group.${k}.tag`, m.tag)} iconKey=${m.icon}></zm-group>`;
         })}
       </div>

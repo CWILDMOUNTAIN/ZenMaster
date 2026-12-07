@@ -150,6 +150,8 @@ class DistributionEntry(SolverEntry):
             for own in linked:
                 others = [u for u in self._units if u is not own]
                 lp.row_quarter({**{u.discharge: 1.0 for u in others}, **{u.dc_out: 1.0 for u in others}}, hi=lambda t, others=others: d.max_output / 1000 + sum(u.load[12 + t] for u in others), label=("max_output", "", 4.0, "EUR/kWh"))
+        # export off: only solar goes to the grid, the roof forecast and the packs' own panels; the batteries cover the house alone
+        lp.row_quarter({self.grid_sell: 1.0, **{u.dc_out: -1.0 for u in self._units}}, hi=lambda t: None if d.allow_export else lp.solar.data[12 + t])
         # the off-grid socket goes before charging, both over the same AC input
         for u in linked:
             lp.row_quarter({u.charge: 1.0}, hi=lambda t, u=u: max(0.0, u.in_max - u.load[12 + t]))
@@ -252,7 +254,8 @@ class DistributionEntry(SolverEntry):
         if net > EPS_KW:
             return DistributionMode.INDIVIDUAL if self.grid_buy.dest.data[12] > EPS_KW else DistributionMode.SMART_CHARGING
         if net < -EPS_KW:
-            return DistributionMode.INDIVIDUAL if self.grid_sell.dest.data[12] > EPS_KW else DistributionMode.SMART_DISCHARGING
+            # export off: the batteries follow the meter, so a lower house load than planned never goes to the grid
+            return DistributionMode.INDIVIDUAL if self.grid_sell.dest.data[12] > EPS_KW and self.distribution.allow_export else DistributionMode.SMART_DISCHARGING
         return DistributionMode.OFF
 
     def _apply_plan_mode(self) -> None:

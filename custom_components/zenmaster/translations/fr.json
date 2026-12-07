@@ -451,6 +451,9 @@
       },
       "direct": {
         "name": "Démarrage direct"
+      },
+      "allow_export": {
+        "name": "Injection batterie"
       }
     },
     "time": {
@@ -699,7 +702,7 @@
       },
       "derate_entity": {
         "name": "Bridage",
-        "description": "Entité number qui bride l'onduleur ; vide signifie qu'il ne peut pas être bridé."
+        "description": "Number ou switch qui bride l'onduleur quand le plan laisse du solaire inutilisé, par exemple à un prix d'achat négatif ; vide signifie qu'il ne peut pas être bridé."
       },
       "solver": {
         "name": "Solveur",

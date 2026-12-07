@@ -1,0 +1,60 @@
+from __future__ import annotations
+
+import asyncio
+from datetime import datetime, timedelta
+
+import aiohttp
+from aiohttp import ClientTimeout
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+
+from ..dynamicprice import DynamicPrice, Provider, ProviderError, _offpeak_spans
+
+_URL = "https://www.api-couleur-tempo.fr/api/"
+_HTTP_TIMEOUT = ClientTimeout(total=10)
+_OFFPEAK = "22:00-06:00"  # the Tempo off-peak hours when the card gives none
+_COLOURS = ("bleu", "blanc", "rouge")  # codeJour 1, 2, 3; 0 is a day RTE has not published yet
+
+
+class TempoProvider(Provider):
+    async def fetch(self, dynamic_price: DynamicPrice, now: datetime):
+        buy, sell = await super().fetch(dynamic_price, now)  # raw wholesale forecast in working copies
+
+        # the six rates incl. VAT, and the colour of yesterday, today and tomorrow: a colour runs from 06:00 to 06:00
+        tariffs = await self._get(dynamic_price, "tarifs")
+        days = await self._get(dynamic_price, "joursTempo", [("dateJour[]", (now + timedelta(days=d)).date().isoformat()) for d in (-1, 0, 1)])
+        spans = _offpeak_spans(dynamic_price.offpeak_hours) or _offpeak_spans(_OFFPEAK)
+
+        # each quarter of a published colour day at its off-peak or peak rate (slot 12 = the quarter containing now)
+        base = int(now.timestamp()) // 900 * 900 - 12 * 900
+        tail, delta_sum, n = 12, 0.0, 0
+        try:
+            colours = {d["dateJour"]: _COLOURS[d["codeJour"] - 1] for d in days if d["codeJour"]}
+            for slot in range(buy.size):
+                local = datetime.fromtimestamp(base + slot * 900, now.tzinfo)
+                if not (colour := colours.get((local - timedelta(hours=6)).date().isoformat())):
+                    continue
+                minute = local.hour * 60 + local.minute
+                offpeak = any(a <= minute < b if a < b else minute >= a or minute < b for a, b in spans)
+                buy[slot] = float(tariffs[colour + ("HC" if offpeak else "HP")])
+                delta_sum += buy[slot] - sell[slot]
+                n += 1
+                tail = max(tail, slot + 1)
+        except (KeyError, IndexError, TypeError, ValueError) as err:
+            raise ProviderError(f"Tempo data malformed: {err}") from err
+
+        # forecast tail past the published colours: real day's intraday shape plus the average buy-spot delta; feed-in from the country's export tariff
+        self.extend_tail(sell, tail, base, "sell")
+        buy[tail:] = sell[tail:] + (delta_sum / n if n else 0.0)
+        sell[12:] = sell[12:] * self.export_factor + self.export_markup
+        self.extend_buy(buy, sell, tail, base)
+        return buy, sell
+
+    async def _get(self, dynamic_price, path: str, params=None):
+        # one call to the public Tempo API, which needs no login
+        try:
+            session = async_get_clientsession(dynamic_price.hass)  # HA's shared session, never closed here
+            async with session.get(_URL + path, params=params, timeout=_HTTP_TIMEOUT) as resp:
+                resp.raise_for_status()
+                return await resp.json()
+        except (aiohttp.ClientError, asyncio.TimeoutError) as err:
+            raise ProviderError(f"Tempo fetch failed: {err}") from err
