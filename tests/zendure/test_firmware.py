@@ -58,6 +58,13 @@ async def test_install_and_progress() -> None:
         assert entity._attr_update_percentage == 40
         driver._on_device_message(client, ConnectionType.LOCAL, "/65174u/Cd3wbW9V/firmware/upgrade/progress", "65174u", "Cd3wbW9V", "firmware/upgrade/progress", {"progress": 100, "success": True, "complete": 1})
         assert not entity._attr_in_progress and device.sn not in driver.ota
+
+        # a second install stays busy without progress messages until the device reports the version on offer
+        await entity.async_install(None, False)
+        for running, busy in ((12306, True), (12309, False)):
+            driver._on_device_message(client, ConnectionType.LOCAL, "/65174u/Cd3wbW9V/firmware/report", "65174u", "Cd3wbW9V", "firmware/report", {"modules": [{"module": "ESP32", "version": running}]})
+            assert entity._attr_in_progress is busy and entity._attr_update_percentage is None and (device.sn in driver.ota) is busy
+        assert entity._attr_installed_version == entity._attr_latest_version == "3.0.21"
     finally:
         device.unload()
 

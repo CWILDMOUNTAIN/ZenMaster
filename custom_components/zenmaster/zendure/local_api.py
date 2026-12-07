@@ -182,6 +182,9 @@ def device_message(driver: ZendureDriver, d: Any, client: Any, prodkey: str, dev
     # the device the shared handling found gets the local extras
     match topic:
         case "firmware/report":
+            # the device runs the version on offer: its pending update is done
+            if (entry := driver.catalog.entries.get(d.sn)) is not None and (v := versions(entry, d.esp_version))[0] is not None and v[0] == v[1]:
+                driver.ota.pop(d.sn, None)
             _firmware_show(driver, d)
 
         case "firmware/download/progress" | "firmware/upgrade/progress":
@@ -214,12 +217,12 @@ async def _firmware_check(driver: ZendureDriver) -> None:
 
 
 def _firmware_show(driver: ZendureDriver, d: Any, progress: int | None = None, busy: bool = False) -> None:
-    # a device the account lists gets an update entity: zenSDK running versus zenSDK on offer
+    # a device the account lists gets an update entity: zenSDK running versus zenSDK on offer, busy while its update is pending
     if not hasattr(d, "mqtt_publish") or (entry := driver.catalog.entries.get(d.sn)) is None:
         return
     if (entity := d.entities.get("firmware")) is None:
         entity = HaUpdate(d, "firmware", partial(_firmware_install, driver))
-    entity.show(*versions(entry, d.esp_version), progress, busy)
+    entity.show(*versions(entry, d.esp_version), progress, busy or d.sn in driver.ota)
 
 
 async def _firmware_install(driver: ZendureDriver, entity: HaUpdate) -> None:
@@ -230,7 +233,7 @@ async def _firmware_install(driver: ZendureDriver, entity: HaUpdate) -> None:
     await driver.catalog.fetch(entry)
     driver.ota[d.sn] = manifest(entry, driver.api_url)
     d.mqtt_publish("firmware/download", {})
-    _firmware_show(driver, d, None, True)
+    _firmware_show(driver, d)
 
 
 def register_reply(driver: ZendureDriver, client: Any, msg_topic: str) -> None:
