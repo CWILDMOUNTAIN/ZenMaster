@@ -282,7 +282,10 @@ export function chartData(plan: Plan, history?: HistoryDay[]): any {
   };
 }
 
-export interface HeadStats { p1: string; p1Color: string; p1Dir: string; phases: string[]; power: string; powerColor: string; solar: string; panels: { name: string; w: string }[]; save: string; cost: string | null; costExpected: string | null; cons: string; }
+// buying from the grid is red, exporting is green: the meter as a whole and every phase by its own sign
+const gridColor = (w: number) => (w > 0 ? '#e8645a' : '#13967d');
+
+export interface HeadStats { p1: string; p1Color: string; p1Dir: string; phases: { w: string; color: string }[]; power: string; powerColor: string; solar: string; panels: { name: string; w: string }[]; save: string; cost: string | null; costExpected: string | null; cons: string; }
 export function headStats(d: any, hass?: any, config?: any): HeadStats {
   const i = d.NOW;
   const consNow = d.consumers.reduce((a: number, c: any) => a + c.power[i], 0);
@@ -290,7 +293,7 @@ export function headStats(d: any, hass?: any, config?: any): HeadStats {
   let p1 = d.grid_buy[i] - d.grid_sell[i];
   let power = d.discharge[i] - d.charge[i];
   let cons = consNow;
-  let phases: string[] = [];
+  let phases: { w: string; color: string }[] = [];
   let panels: { name: string; w: string }[] = [];
   let solar = d.solar[i];
   let save = d.cij.comp.save;
@@ -304,7 +307,7 @@ export function headStats(d: any, hass?: any, config?: any): HeadStats {
     if (imp != null || exp != null) p1 = ((imp ?? 0) - (exp ?? 0)) / 1000;
     // the meter per phase as the distribution computes it; shown only when all three are there
     const ph = [stateW(dist.grid_l1), stateW(dist.grid_l2), stateW(dist.grid_l3)];
-    if (ph.every((v) => v != null)) phases = ph.map((v) => nl(v as number, 0));
+    if (ph.every((v) => v != null)) phases = ph.map((v) => ({ w: nl(v as number, 0), color: gridColor(v as number) }));
     // the fleet, from the distribution's own power sensors
     const dis = stateW(dist.discharge_power), chg = stateW(dist.charge_power);
     if (dis != null || chg != null) power = ((dis ?? 0) - (chg ?? 0)) / 1000;
@@ -330,7 +333,7 @@ export function headStats(d: any, hass?: any, config?: any): HeadStats {
   }
   return {
     p1: nl(p1 * 1000, 0),
-    p1Color: p1 > 0 ? '#e8645a' : '#13967d',  // buying from the grid is red, exporting is green
+    p1Color: gridColor(p1),
     p1Dir: p1 > 0 ? t('ui.app.import', 'import') : t('ui.app.export', 'export'),
     phases,
     power: (power > 0 ? '+' : '') + nl(power * 1000, 0),
