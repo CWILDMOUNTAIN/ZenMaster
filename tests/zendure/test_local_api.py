@@ -77,15 +77,15 @@ def test_driver_with_the_extras_is_the_zendure_driver_for_the_panel() -> None:
     config, schema = {}, {}
     Config().serialize_poly(driver, config, schema)
     assert config["zendure"]["kind"] == "ZendureDriver"
-    assert [f["id"] for f in schema["zendure"]][-3:] == ["account", "account_psw", "account_env"]
+    assert [f["id"] for f in schema["zendure"]][-2:] == ["account", "account_psw"]
 
     # a plain driver does not show the account, and the class list is left alone
     hass = fake_hass()
     plain = ZendureDriver(hass, "entry", [], Distribution(hass, "entry"))
     config, schema = {}, {}
     Config().serialize_poly(plain, config, schema)
-    assert not {"account", "account_psw", "account_env"} & {f["id"] for f in schema["zendure"]}
-    assert ZendureDriver.CONFIG is plain.CONFIG and len(driver.CONFIG) == len(ZendureDriver.CONFIG) + 3
+    assert not {"account", "account_psw"} & {f["id"] for f in schema["zendure"]}
+    assert ZendureDriver.CONFIG is plain.CONFIG and len(driver.CONFIG) == len(ZendureDriver.CONFIG) + 2
 
 
 def test_account_is_saved_from_the_panel_and_loaded_at_setup() -> None:
@@ -94,15 +94,15 @@ def test_account_is_saved_from_the_panel_and_loaded_at_setup() -> None:
     # the panel save: the section onto the driver, then the driver into the Store payload
     config = Config()
     driver = make_driver()
-    assert config.deserialize_poly([driver], "zendure", {"account": "me@example.com", "account_psw": "pw", "account_env": "pre"}) is driver
-    assert (driver.account, driver.account_psw, driver.account_env) == ("me@example.com", "pw", "pre")
+    assert config.deserialize_poly([driver], "zendure", {"account": "me@example.com", "account_psw": "pw"}) is driver
+    assert (driver.account, driver.account_psw) == ("me@example.com", "pw")
     config.serialize(driver, "zendure", config.payload)
-    assert {k: config.payload["zendure"][k] for k in ("account", "account_psw", "account_env")} == {"account": "me@example.com", "account_psw": "pw", "account_env": "pre"}
+    assert {k: config.payload["zendure"][k] for k in ("account", "account_psw")} == {"account": "me@example.com", "account_psw": "pw"}
 
     # the setup load of the coordinator: a new driver with the extras gets the stored account
     back = make_driver()
     config.deserialize(back, back.CONFIG)
-    assert (back.account, back.account_psw, back.account_env) == ("me@example.com", "pw", "pre")
+    assert (back.account, back.account_psw) == ("me@example.com", "pw")
 
 
 def test_api_answers_only_known_devices() -> None:

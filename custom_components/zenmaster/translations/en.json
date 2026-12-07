@@ -744,10 +744,6 @@
         "name": "Password",
         "description": "Password of the Zendure app; stored in Home Assistant"
       },
-      "account_env": {
-        "name": "Firmware channel",
-        "description": "Production or the test channel with the betas"
-      },
       "broker_host": {
         "name": "Broker",
         "description": "Where the devices report: Home Assistant itself, on its own LAN address"
@@ -832,10 +828,6 @@
         "pause": "Pause/resume",
         "remote": "Remote start",
         "automation": "Automation"
-      },
-      "account_env": {
-        "app": "Production",
-        "pre": "Test (beta)"
       },
       "mqtt_connection": {
         "internal": "Internal",

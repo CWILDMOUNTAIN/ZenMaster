@@ -5,7 +5,7 @@ import asyncio
 from test_local_api import Client, make_driver, make_solarflow
 from custom_components.zenmaster.update import HaUpdate
 from custom_components.zenmaster.zendure.device import ConnectionType
-from custom_components.zenmaster.zendure.firmware import manifest, versions
+from custom_components.zenmaster.zendure.firmware import BASES, manifest, versions
 from custom_components.zenmaster.zendure.local_api import answer
 
 HaUpdate.add = staticmethod(lambda *a, **k: None)  # no HA platform in tests
@@ -58,3 +58,31 @@ async def test_install_and_progress() -> None:
         assert not entity._attr_in_progress and device.sn not in driver.ota
     finally:
         device.unload()
+
+
+def account(devices: dict) -> tuple:
+    # the account calls answered per server: a list of devices, or a refused login (None); every call recorded as (server, path)
+    calls = []
+
+    async def post(base, path, body, token):
+        calls.append((base, path))
+        if devices[base] is None:
+            raise ValueError(f"{base}: login refused")
+        return {"/auth/app/token": {"accessToken": "tok"}, "/productModule/device/queryDeviceListByConsumerId": devices[base]}.get(path, {**ENTRY, "server": base})
+
+    return calls, post
+
+
+async def test_the_catalog_comes_from_the_test_server_when_production_has_no_devices() -> None:
+    for production in (None, []):
+        driver = make_driver()
+        calls, driver.catalog._post = account({BASES["app"]: production, BASES["pre"]: [{"id": 7, "snNumber": "HED4NENBN470562"}]})
+        await driver.catalog.refresh()
+        assert driver.catalog.entries["HED4NENBN470562"]["server"] == BASES["pre"] and calls[-1] == (BASES["pre"], "/ota/batch/firmware")
+
+
+async def test_production_wins_when_it_lists_devices() -> None:
+    driver = make_driver()
+    calls, driver.catalog._post = account({BASES["app"]: [{"id": 7, "snNumber": "HED4NENBN470562"}], BASES["pre"]: [{"id": 8, "snNumber": "OTHER"}]})
+    await driver.catalog.refresh()
+    assert list(driver.catalog.entries) == ["HED4NENBN470562"] and not any(base == BASES["pre"] for base, _ in calls)

@@ -744,10 +744,6 @@
         "name": "Wachtwoord",
         "description": "Wachtwoord van de Zendure-app; staat opgeslagen in Home Assistant"
       },
-      "account_env": {
-        "name": "Firmwarekanaal",
-        "description": "Productie of het testkanaal met de bèta's"
-      },
       "broker_host": {
         "name": "Broker",
         "description": "Waar de devices rapporteren: Home Assistant zelf, op zijn eigen LAN-adres"
@@ -832,10 +828,6 @@
         "pause": "Pauze/hervat",
         "remote": "Starten op afstand",
         "automation": "Automation"
-      },
-      "account_env": {
-        "app": "Productie",
-        "pre": "Test (bèta)"
       },
       "mqtt_connection": {
         "internal": "Intern",

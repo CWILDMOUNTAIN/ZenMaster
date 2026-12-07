@@ -52,10 +52,9 @@ class FirmwareCatalog:
         self.driver = driver
         self.entries: dict[str, dict] = {}  # serial -> ota/batch/firmware answer
 
-    async def _post(self, path: str, body: dict, token: str | None) -> Any:
+    async def _post(self, base: str, path: str, body: dict, token: str | None) -> Any:
         # every account call is a JSON POST with the bearer token in Blade-Auth; without appVersion the server refuses
         headers = {"Content-Type": "application/json", "Accept-Language": "en-EN", "appVersion": "4.3.1", "User-Agent": USER_AGENT, "Accept": "*/*", "Blade-Auth": f"bearer {token or '(null)'}"}
-        base = BASES.get(self.driver.account_env, BASES["app"])
         async with async_get_clientsession(self.driver.hass).post(base + path, json=body, headers=headers, timeout=ClientTimeout(total=30)) as response:
             res = await response.json(content_type=None)
         if not res.get("success") or (data := res.get("data")) is None:
@@ -65,11 +64,22 @@ class FirmwareCatalog:
     async def refresh(self) -> None:
         # log in, list the account's devices and ask the firmware list for each
         login = {"account": self.driver.account, "password": self.driver.account_psw, "appId": APP_ID, "appType": "iOS", "grantType": "password", "tenantId": ""}
-        token = (await self._post("/auth/app/token", login, None))["accessToken"]
+        # production first; the test environment when production refuses the login or lists no devices; neither: the last error
+        error = None
+        for base in BASES.values():
+            try:
+                token = (await self._post(base, "/auth/app/token", login, None))["accessToken"]
+                if devices := await self._post(base, "/productModule/device/queryDeviceListByConsumerId", {}, token):
+                    break
+            except Exception as err:
+                error = err
+        else:
+            if error is not None:
+                raise error
         entries = {}
-        for d in await self._post("/productModule/device/queryDeviceListByConsumerId", {}, token):
+        for d in devices:
             if sn := d.get("snNumber"):
-                entries[sn] = await self._post("/ota/batch/firmware", {"deviceId": d["id"]}, token)
+                entries[sn] = await self._post(base, "/ota/batch/firmware", {"deviceId": d["id"]}, token)
         self.entries = entries
         _LOGGER.info("Zendure firmware catalog: %d device(s)", len(entries))
 

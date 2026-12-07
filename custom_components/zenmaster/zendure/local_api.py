@@ -120,7 +120,6 @@ def local(driver: ZendureDriver) -> None:
     driver._catalog_unsub = None
     driver.account = ""  # the Zendure app login, only for the firmware catalog
     driver.account_psw = ""
-    driver.account_env = "app"  # app = production, pre = the test environment with the betas
     driver.api_url = ""  # the API address a device gets at registration
     driver.firmware_dir = driver.hass.config.path(f"{DOMAIN}_firmware") if hasattr(getattr(driver.hass, "config", None), "path") else ""
     driver.ota = {}  # serial -> the pending firmware update, the list the device fetches from the API
@@ -129,7 +128,6 @@ def local(driver: ZendureDriver) -> None:
         *driver.CONFIG,
         ConfigField("account", {"text": {}}, cast=str, required=False, section_key="account"),
         ConfigField("account_psw", {"text": {"type": "password"}}, cast=str, required=False, section_key="account"),
-        ConfigField("account_env", {"select": {"options": ["app", "pre"]}}, cast=str, required=False, expert=True, section_key="account"),
     ]
     driver.on_connect, driver.on_unload, driver.on_message, driver.on_register = connect, unload, device_message, register_reply
 

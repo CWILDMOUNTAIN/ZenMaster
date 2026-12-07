@@ -744,10 +744,6 @@
         "name": "Hasło",
         "description": "Hasło aplikacji Zendure; zapisane w Home Assistant"
       },
-      "account_env": {
-        "name": "Kanał firmware",
-        "description": "Produkcja lub kanał testowy z wersjami beta"
-      },
       "broker_host": {
         "name": "Broker",
         "description": "Dokąd raportują urządzenia: sam Home Assistant, na własnym adresie LAN"
@@ -832,10 +828,6 @@
         "pause": "Pauza/wznowienie",
         "remote": "Zdalny start",
         "automation": "Automatyzacja"
-      },
-      "account_env": {
-        "app": "Produkcja",
-        "pre": "Test (beta)"
       },
       "mqtt_connection": {
         "internal": "Wewnętrzne",
