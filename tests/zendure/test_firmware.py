@@ -5,6 +5,7 @@ import time
 
 from test_local_api import Client, make_driver, make_solarflow
 from custom_components.zenmaster.update import HaUpdate
+from custom_components.zenmaster.zendure import local_api
 from custom_components.zenmaster.zendure.device import ConnectionType
 from custom_components.zenmaster.zendure.firmware import BASES, manifest, versions
 from custom_components.zenmaster.zendure.local_api import answer
@@ -55,17 +56,50 @@ async def test_install_and_progress() -> None:
 
         # progress, then the end clears the pending update
         driver._on_device_message(client, ConnectionType.LOCAL, "/65174u/Cd3wbW9V/firmware/download/progress", "65174u", "Cd3wbW9V", "firmware/download/progress", {"progress": 40, "success": True})
-        assert entity._attr_update_percentage == 40
+        assert entity._attr_update_percentage == 36
+        driver._on_device_message(client, ConnectionType.LOCAL, "/65174u/Cd3wbW9V/firmware/upgrade/progress", "65174u", "Cd3wbW9V", "firmware/upgrade/progress", {"progress": 50})
+        assert entity._attr_update_percentage == 95 and entity._attr_in_progress
         driver._on_device_message(client, ConnectionType.LOCAL, "/65174u/Cd3wbW9V/firmware/upgrade/progress", "65174u", "Cd3wbW9V", "firmware/upgrade/progress", {"progress": 100, "success": True, "complete": 1})
-        assert not entity._attr_in_progress and device.sn not in driver.ota
+        assert not entity._attr_in_progress and device.sn not in driver.ota and not driver.ota_watch
 
         # a second install stays busy without progress messages until the device reports the version on offer
         await entity.async_install(None, False)
         for running, busy in ((12306, True), (12309, False)):
             driver._on_device_message(client, ConnectionType.LOCAL, "/65174u/Cd3wbW9V/firmware/report", "65174u", "Cd3wbW9V", "firmware/report", {"modules": [{"module": "ESP32", "version": running}]})
             assert entity._attr_in_progress is busy and entity._attr_update_percentage is None and (device.sn in driver.ota) is busy
-        assert entity._attr_installed_version == entity._attr_latest_version == "3.0.21"
+        assert entity._attr_installed_version == entity._attr_latest_version == "3.0.21" and not driver.ota_watch
     finally:
+        device.unload()
+
+
+async def test_a_failed_or_silent_update_ends_with_a_warning(caplog, monkeypatch) -> None:
+    driver = make_driver()
+    driver.hass.loop = asyncio.get_running_loop()
+    device = make_solarflow(driver)
+    client = Client()
+
+    async def fetch(entry):
+        pass
+
+    driver.catalog.fetch = fetch
+    driver.catalog.entries = {device.sn: ENTRY}
+    monkeypatch.setattr(local_api, "OTA_TIMEOUT", 0.01)
+    try:
+        driver._on_device_message(client, ConnectionType.LOCAL, "/65174u/Cd3wbW9V/firmware/report", "65174u", "Cd3wbW9V", "firmware/report", {"modules": [{"module": "ESP32", "version": 12306}]})
+        entity = device.entities["firmware"]
+
+        # complete 2 ends the update as failed, with the reason in the log
+        await entity.async_install(None, False)
+        driver._on_device_message(client, ConnectionType.LOCAL, "/65174u/Cd3wbW9V/firmware/upgrade/progress", "65174u", "Cd3wbW9V", "firmware/upgrade/progress", {"progress": 30, "complete": 2, "errorReason": "md5"})
+        assert not entity._attr_in_progress and device.sn not in driver.ota and not driver.ota_watch and "failed: md5" in caplog.text
+
+        # no progress message within the wait ends it as failed too
+        await entity.async_install(None, False)
+        assert entity._attr_in_progress
+        await asyncio.sleep(0.05)
+        assert not entity._attr_in_progress and device.sn not in driver.ota and "no progress message" in caplog.text
+    finally:
+        local_api.unload(driver)
         device.unload()
 
 
