@@ -28,6 +28,27 @@ Once a day ZenMaster recalibrates `a` and `C` for every meter. The first calibra
 
 A meter needs at least 50 such quarters; a meter without enough history gets no forecast.
 
+Quarters in which the group's inverter was held back (see below) are left out of the fit, whoever held it back. A quarter of the day that has no measurement left keeps the factor of the previous fit.
+
+### Holding the inverter back
+
+A solar group can have a curtailment entity: a `number` that limits the inverter's power, or a `switch` that turns it off. With the optimize switch on, ZenMaster sets it after every plan.
+
+The planner may use less house solar than the forecast, never less than the groups without a curtailment entity produce. It does so when solar is worth less than nothing, such as at a negative buy price. When the plan for this quarter is under the forecast:
+
+```
+limit = planned solar of the groups that can be held back
+      + what the house used above its plan in the last two quarters (never negative)
+      + 100 W
+```
+
+| Entity | Plan under the forecast | Plan leaves these groups nothing | Otherwise |
+| --- | --- | --- | --- |
+| number | the limit, shared by each number's maximum, in its own unit and step | 0 | its maximum |
+| switch | on | off | on |
+
+The entity goes back to its maximum (or on) when the plan equals the forecast, when there is no plan, and until two quarters of house load have been measured after a start. With optimize off ZenMaster releases what it held back once and then leaves the entity alone. A value is only written when it differs from the current one.
+
 ## Base load per phase
 
 The base load is what the house uses without the devices ZenMaster plans. It is computed per phase from 28 days of hourly mean statistics, once a day at local midnight (and at start).

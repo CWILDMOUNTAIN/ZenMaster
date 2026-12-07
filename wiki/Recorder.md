@@ -26,6 +26,7 @@ The recorder offers several kinds of data, and ZenMaster uses the coarsest one t
 | Hot water heat pump night loss | raw states, held per minute | 11 days (10 nights) | daily, first at start |
 | Price shape model: ZenMaster's own buy and sell price sensors | hourly `mean` | 24 days | at start and at each price refresh |
 | Solar factor per production meter | 5-minute `mean`, averaged to quarters | 10 days | daily, first at start |
+| Quarters a solar group's inverter was held back | raw states of its curtailment entity | 10 days | daily, with the solar factor |
 | Appliance cycle profile | 5-minute `mean`, three to a quarter | 10 days | weekly, first at start |
 | Battery wear and round-trip efficiency (RTE) | hourly `mean` and `change` | 7 days | daily, first at start |
 | Phase detection | raw states, filtered in SQL | 10 days | daily, first at start, and on the button |

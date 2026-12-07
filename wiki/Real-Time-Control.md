@@ -14,6 +14,8 @@ With the optimize switch on, every solve sets the fleet mode from the plan for t
 | batteries discharge, no grid sell | Smart discharging |
 | nothing | Off (every battery held at 0 W) |
 
+With the switch `allow_export` off, a discharge with grid sell planned is Smart discharging too: the batteries follow the meter and never deliver to the grid.
+
 In **Individual** mode each battery gets its own planned AC setpoint for the quarter. In the smart modes the fleet follows the meter, limited to one direction. The plan also hands over its own ranking of the batteries (see below).
 
 ## The fleet setpoint

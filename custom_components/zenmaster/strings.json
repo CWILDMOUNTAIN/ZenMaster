@@ -380,7 +380,7 @@
           },
           "data_description": {
             "name": "Name; HA names the device and its entities after it.",
-            "derate_entity": "Number entity that throttles the inverter; empty means it cannot curtail."
+            "derate_entity": "Number or switch that holds the inverter back when the plan leaves solar unused, such as at a negative buy price; empty means it cannot curtail."
           }
         },
         "reconfigure": {
@@ -393,7 +393,7 @@
           },
           "data_description": {
             "name": "Name; HA names the device and its entities after it.",
-            "derate_entity": "Number entity that throttles the inverter; empty means it cannot curtail."
+            "derate_entity": "Number or switch that holds the inverter back when the plan leaves solar unused, such as at a negative buy price; empty means it cannot curtail."
           }
         }
       },
@@ -432,6 +432,9 @@
       },
       "direct": {
         "name": "Direct start"
+      },
+      "allow_export": {
+        "name": "Battery export"
       }
     },
     "time": {
@@ -603,7 +606,7 @@
       },
       "derate_entity": {
         "name": "Curtailment",
-        "description": "Number entity that throttles the inverter; empty means it cannot curtail."
+        "description": "Number or switch that holds the inverter back when the plan leaves solar unused, such as at a negative buy price; empty means it cannot curtail."
       }
     },
     "section": {}
