@@ -1,12 +1,14 @@
 """Firmware from the account: the versions shown, the list a device fetches, the install and its progress."""
 
 import asyncio
+import time
 
 from test_local_api import Client, make_driver, make_solarflow
 from custom_components.zenmaster.update import HaUpdate
 from custom_components.zenmaster.zendure.device import ConnectionType
 from custom_components.zenmaster.zendure.firmware import BASES, manifest, versions
 from custom_components.zenmaster.zendure.local_api import answer
+from custom_components.zenmaster.zendure.local_api import connect as local_connect
 
 HaUpdate.add = staticmethod(lambda *a, **k: None)  # no HA platform in tests
 
@@ -92,3 +94,44 @@ async def test_production_wins_when_it_lists_devices() -> None:
     calls, driver.catalog._post = account({BASES["app"]: [{"id": 7, "snNumber": "HED4NENBN470562"}], BASES["pre"]: [{"id": 8, "snNumber": "OTHER"}]})
     await driver.catalog.refresh()
     assert list(driver.catalog.entries) == ["HED4NENBN470562"] and not any(base == BASES["pre"] for base, _ in calls)
+
+
+async def restart(checked: float, works: bool = True) -> tuple:
+    # a restart with a stored list checked at the given time; the check runs, the asks and saves recorded
+    driver, asked, saved, tasks = make_driver(), [], [], []
+    driver.account, driver.account_psw, driver.apptoken = "me@example.com", "pw", "dG9rZW4="
+    driver.firmware_checked, driver.firmware_catalog = checked, {"HED4NENBN470562": ENTRY}
+    device = make_solarflow(driver)
+    driver.hass.async_create_task = tasks.append
+
+    async def refresh():
+        asked.append(1)
+        if not works:
+            raise ValueError("login refused")
+        driver.catalog.entries = {"HED4NENBN470562": {**ENTRY, "id": 425}}
+
+    async def on_save(d):
+        saved.append(d.firmware_checked)
+
+    driver.catalog.refresh, driver.on_save = refresh, on_save
+    await local_connect(driver)
+    for task in tasks:
+        await task
+    device.unload()
+    return driver, device, asked, saved
+
+
+async def test_a_restart_within_30_days_shows_the_stored_list_without_a_login() -> None:
+    driver, device, asked, saved = await restart(time.time() - 29 * 86400)
+    assert asked == [] and saved == [] and device.entities["firmware"]._attr_latest_version == "3.0.21"
+
+
+async def test_the_list_is_checked_when_older_than_30_days_or_never() -> None:
+    for checked in (0.0, time.time() - 31 * 86400):
+        driver, device, asked, saved = await restart(checked)
+        assert asked == [1] and saved == [driver.firmware_checked] and driver.firmware_checked > time.time() - 60 and driver.firmware_catalog["HED4NENBN470562"]["id"] == 425
+
+
+async def test_a_failed_check_keeps_the_time_and_the_stored_list() -> None:
+    driver, device, asked, saved = await restart(checked := time.time() - 31 * 86400, works=False)
+    assert asked == [1] and saved == [] and driver.firmware_checked == checked and device.entities["firmware"]._attr_latest_version == "3.0.21"

@@ -6,6 +6,7 @@ import json
 import logging
 import os
 import re
+import time
 import zlib
 from datetime import timedelta
 from functools import partial
@@ -28,6 +29,7 @@ _LOGGER = logging.getLogger(__name__)
 API_PATH = f"/api/{DOMAIN}/zendure"
 REAL_TIME_RATE = 2  # seconds between the reports of a zenSDK 2 device; zenSDK 3 never fetches the platform config
 NOT_HERE = (404, {"code": 404, "success": False, "msg": "not here"})
+CHECK_DAYS = 30  # the firmware list is fetched at most once in this many days
 
 
 def hems_id(sn: str) -> int:
@@ -123,11 +125,15 @@ def local(driver: ZendureDriver) -> None:
     driver.api_url = ""  # the API address a device gets at registration
     driver.firmware_dir = driver.hass.config.path(f"{DOMAIN}_firmware") if hasattr(getattr(driver.hass, "config", None), "path") else ""
     driver.ota = {}  # serial -> the pending firmware update, the list the device fetches from the API
+    driver.firmware_checked = 0.0  # hidden: when the firmware list was last fetched, kept over a restart
+    driver.firmware_catalog = {}  # hidden: the fetched firmware list, shown after a restart without a login
     # the account settings at the end of the driver's own list; the class list stays as it is
     driver.CONFIG = [
         *driver.CONFIG,
         ConfigField("account", {"text": {}}, cast=str, required=False, section_key="account"),
         ConfigField("account_psw", {"text": {"type": "password"}}, cast=str, required=False, section_key="account"),
+        ConfigField("firmware_checked", {"number": {}}, cast=float, required=False, hidden=True),
+        ConfigField("firmware_catalog", {"text": {}}, cast=dict, required=False, hidden=True),
     ]
     driver.on_connect, driver.on_unload, driver.on_message, driver.on_register = connect, unload, device_message, register_reply
 
@@ -159,10 +165,11 @@ async def connect(driver: ZendureDriver) -> None:
                 if driver.on_save is not None:
                     await driver.on_save(driver)
 
-    # the firmware catalog of the account: once now, then weekly
+    # the stored firmware list shows at once; the account is asked now and daily after, only when a check is due
+    driver.catalog.entries = driver.firmware_catalog
+    driver.hass.async_create_task(_firmware_check(driver))
     if driver.account and driver.account_psw:
-        driver.hass.async_create_task(_firmware_check(driver))
-        driver._catalog_unsub = async_track_time_interval(driver.hass, lambda _now: driver.hass.async_create_task(_firmware_check(driver)), timedelta(days=7))
+        driver._catalog_unsub = async_track_time_interval(driver.hass, lambda _now: driver.hass.async_create_task(_firmware_check(driver)), timedelta(days=1))
 
 
 def unload(driver: ZendureDriver) -> None:
@@ -191,11 +198,17 @@ def device_message(driver: ZendureDriver, d: Any, client: Any, prodkey: str, dev
 
 
 async def _firmware_check(driver: ZendureDriver) -> None:
-    try:
-        await driver.catalog.refresh()
-    except Exception as err:
-        _LOGGER.warning("Zendure firmware catalog: %s", err)
-        return
+    # due: an account, and the last check more than CHECK_DAYS ago or never; a failed check keeps the time
+    if driver.account and driver.account_psw and time.time() - driver.firmware_checked > CHECK_DAYS * 86400:
+        try:
+            await driver.catalog.refresh()
+        except Exception as err:
+            _LOGGER.warning("Zendure firmware catalog: %s", err)
+        else:
+            driver.firmware_checked, driver.firmware_catalog = time.time(), driver.catalog.entries
+            if driver.on_save is not None:
+                await driver.on_save(driver)
+    # every device the list names shows its update
     for d in driver.devices.values():
         _firmware_show(driver, d)
 
