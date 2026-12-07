@@ -775,6 +775,10 @@
       "mqtt_psw": {
         "name": "Hasło brokera",
         "description": "Hasło na zewnętrznym brokerze; przechowywane w Home Assistant"
+      },
+      "mqtt_log": {
+        "name": "Dziennik MQTT",
+        "description": "Zapisuje każdą surową wiadomość MQTT, z zamaskowanymi sekretami, do zenmaster_mqtt.jsonl w folderze konfiguracji Home Assistant (20 MB na plik, zachowywane 3 stare pliki)"
       }
     },
     "section": {

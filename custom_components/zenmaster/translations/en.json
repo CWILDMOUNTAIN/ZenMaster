@@ -775,6 +775,10 @@
       "mqtt_psw": {
         "name": "Broker password",
         "description": "Password on the external broker; stored in Home Assistant"
+      },
+      "mqtt_log": {
+        "name": "MQTT log",
+        "description": "Writes every raw MQTT message, secrets masked, to zenmaster_mqtt.jsonl in the Home Assistant config folder (20 MB per file, 3 old files kept)"
       }
     },
     "section": {

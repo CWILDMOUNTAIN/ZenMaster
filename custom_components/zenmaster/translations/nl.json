@@ -775,6 +775,10 @@
       "mqtt_psw": {
         "name": "Brokerwachtwoord",
         "description": "Wachtwoord op de externe broker; opgeslagen in Home Assistant"
+      },
+      "mqtt_log": {
+        "name": "MQTT-log",
+        "description": "Schrijft elk ruw MQTT-bericht, met geheimen gemaskeerd, naar zenmaster_mqtt.jsonl in de configmap van Home Assistant (20 MB per bestand, 3 oude bestanden bewaard)"
       }
     },
     "section": {

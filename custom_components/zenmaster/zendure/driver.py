@@ -125,13 +125,13 @@ class ZendureDriver(Driver):
         ConfigField("status", {"select": {"options": [{"value": "connecting", "label": "Connecting"}, {"value": "listening", "label": "Listening"}, {"value": "port_taken", "label": "Port taken, switched to the broker there"}, {"value": "connected", "label": "Connected"}, {"value": "refused", "label": "Login refused"}, {"value": "disconnected", "label": "Disconnected"}, {"value": "unreachable", "label": "Unreachable"}]}}, cast=str, required=False, readonly=True),
         ConfigField("broker_host", {"text": {}}, cast=str, required=False, readonly=True, visible_when={"mqtt_connection": "internal"}),  # where the devices are sent, shown; connect sets it
         ConfigField("apptoken", {"text": {"type": "password"}}, cast=str, required=False),
+        # every raw MQTT message in a log file
+        ConfigField("mqtt_log", {"boolean": {}}, cast=bool),
         # the other broker, when the connection is external
         ConfigField("mqtt_host", {"text": {}}, cast=str, required=False, visible_when={"mqtt_connection": "external"}),
         ConfigField("mqtt_port", {"number": {"min": 1, "max": 65535, "mode": "box"}}, cast=int, required=False, visible_when={"mqtt_connection": "external"}),
         ConfigField("mqtt_user", {"text": {}}, cast=str, required=False, visible_when={"mqtt_connection": "external"}),
         ConfigField("mqtt_psw", {"text": {"type": "password"}}, cast=str, required=False, visible_when={"mqtt_connection": "external"}),
-        # the raw log: an expert setting
-        ConfigField("mqtt_log", {"boolean": {}}, cast=bool, expert=True, section_key="expert"),
     ]
     ADD = [  # a device that is never found: its identity by hand, the addresses it is reached on
         ConfigField("sn", {"text": {}}, cast=str),
