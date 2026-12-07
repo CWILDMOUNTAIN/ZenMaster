@@ -17,6 +17,7 @@ You choose a provider on the price card. The implementations live in `solver/dyn
 | Zonneplan | Zonneplan app API, linked with a mailed one-time code | All-in and tax-excluded price; quarter-hourly preferred, hourly as fallback |
 | NOMOS (DE) | NOMOS API with client credentials | All-in price (incl. VAT) and its electricity share |
 | Octopus Energy (DE) | Octopus (Kraken) GraphQL API | Flat or time-of-use rate, and the forecast periods of a dynamic tariff |
+| EDF Tempo (FR) | Public Tempo colour API (`api-couleur-tempo.fr`), no login | The six rates (blue, white and red, off-peak and peak) over the colour of today and tomorrow |
 | NextEnergy | No day-ahead of its own | The indicative forecast plus the tariff table only |
 | Wholesale and named suppliers | Energy-Charts day-ahead | Spot plus the supplier's tariff from `tariffs.json` |
 
@@ -123,4 +124,4 @@ Finally the first 8 tail quarters are cross-faded from the last real price: quar
 
 See [The planner](https://github.com/FireSon/ZenMaster/wiki/The-Planner) for how these prices drive the plan and [Battery model](https://github.com/FireSon/ZenMaster/wiki/Battery-Model) for how the battery uses them.
 
-**In the code:** `custom_components/zenmaster/solver/dynamicprice.py`, `custom_components/zenmaster/solver/dynamicprices/` (`energycharts.py`, `nordpool.py`, `frank.py`, `tibber.py`, `zonneplan.py`, `nomos.py`, `octopus.py`, `nextenergy.py`, `tariffs.json`)
+**In the code:** `custom_components/zenmaster/solver/dynamicprice.py`, `custom_components/zenmaster/solver/dynamicprices/` (`energycharts.py`, `nordpool.py`, `frank.py`, `tibber.py`, `zonneplan.py`, `nomos.py`, `octopus.py`, `tempo.py`, `nextenergy.py`, `tariffs.json`)

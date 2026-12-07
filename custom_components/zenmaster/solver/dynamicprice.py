@@ -77,6 +77,7 @@ class DynamicPrice(SolverEntry):
             {"value": "smartenergy", "label": "smartENERGY (AT)"},
             {"value": "NomosProvider", "label": "NOMOS (DE)"},
             {"value": "OctopusProvider", "label": "Octopus Energy (DE)"},
+            {"value": "TempoProvider", "label": "EDF Tempo (FR)"},
         ]}}, cast=str),
         ConfigField("saldering", {"boolean": {}}, cast=bool),
         ConfigField("import_markup", {"number": {"step": 0.001, "unit_of_measurement": "EUR/kWh"}}, cast=_optional_float, required=False, visible_when={"provider": _SPOT_PROVIDERS}),
@@ -489,4 +490,4 @@ class ProviderError(Exception):
 
 
 # import the provider implementations so they register as Provider subclasses (used in entry_config)
-from .dynamicprices import energycharts, frank, tibber, zonneplan, nextenergy, nordpool, nomos, octopus  # noqa: E402,F401
+from .dynamicprices import energycharts, frank, tibber, zonneplan, nextenergy, nordpool, nomos, octopus, tempo  # noqa: E402,F401
