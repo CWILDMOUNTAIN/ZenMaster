@@ -8,11 +8,13 @@ ZenMaster adds its own panel to the Home Assistant sidebar, with five tabs: **Pl
 
 | Tile | Shows |
 |---|---|
-| **P1** | Grid import or export now, per phase (L1, L2, L3) |
+| **P1** | Grid import (+, red) or export (-, green) now, in total and per phase (L1, L2, L3), each phase in its own colour |
 | **Power** | What the batteries deliver (+) or take (-) now |
 | **Solar** | Solar production now |
 | **Savings** | What the plan saved today |
 | **Consumers** | What the managed consumers draw now |
+
+Both signs read from the house: a plus is power coming into the house, from the grid on the P1 tile and from the batteries on the Power tile.
 
 The round button top right switches the optimisation on or off. On, the battery mode follows the plan every quarter; off, the fleet goes back to its own behaviour.
 

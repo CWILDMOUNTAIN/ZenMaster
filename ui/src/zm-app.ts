@@ -323,7 +323,7 @@ export class ZmApp extends LitElement {
     return html`
       <div class="kpi wide" style="--c:${s.p1Color};--t:var(--zm-blue-soft)">
         <div class="col"><div class="h">${icon(svg`<rect x="4" y="3" width="16" height="18" rx="3"></rect><path d="M8 8h8M8 12h4"></path>`)}P1</div><div class="v n">${s.p1}<small> W</small></div></div>
-        ${s.phases.length ? html`<div class="ph">${s.phases.map((v, i) => html`<div><span>L${i + 1}</span>${v}</div>`)}</div>` : nothing}
+        ${s.phases.length ? html`<div class="ph">${s.phases.map((p, i) => html`<div style="color:${p.color}"><span>L${i + 1}</span>${p.w}</div>`)}</div>` : nothing}
       </div>
       <div class="kpi wide" style="--c:${s.powerColor};--t:var(--zm-teal-soft)">
         <div class="col"><div class="h">${icon(svg`<path d="M13 2L4.5 13.5h6.5L10 22l9-12h-7z"></path>`)}${t('ui.app.power', 'Vermogen')}</div><div class="v n">${s.power}<small> W</small></div></div>
