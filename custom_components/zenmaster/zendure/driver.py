@@ -29,7 +29,7 @@ from ..device import DeviceState, DistributionDevice
 from ..driver import Driver
 from ..entity import EntityDevice
 from .battery import ZendureBattery
-from .broker import PORT, Connection, ZendureBroker, masked
+from .broker import Connection, ZendureBroker, masked
 from .device import COMMAND_CHAR, READ_CHAR, ConnectionType, ZendureDevice
 from .smartmeter import ZendureSmartMeter
 from .solarflow import ZendureHub, ZendureHyper, ZendureLegacy, ZendureSolarFlow
@@ -122,7 +122,7 @@ class ZendureDriver(Driver):
         ConfigField("id", {"text": {}}, cast=str, is_key=True, readonly=True),
         # the own broker or another one, and whether that connection works, shown; connect sets it
         ConfigField("mqtt_connection", {"select": {"options": [{"value": "internal", "label": "Internal"}, {"value": "external", "label": "External"}]}}, cast=str),
-        ConfigField("status", {"text": {}}, cast=str, required=False, readonly=True),
+        ConfigField("status", {"select": {"options": [{"value": "listening", "label": "Listening"}, {"value": "port_taken", "label": "Port taken, switched to the broker there"}, {"value": "connected", "label": "Connected"}, {"value": "refused", "label": "Login refused"}, {"value": "disconnected", "label": "Disconnected"}, {"value": "unreachable", "label": "Unreachable"}]}}, cast=str, required=False, readonly=True),
         ConfigField("broker_host", {"text": {}}, cast=str, required=False, readonly=True, visible_when={"mqtt_connection": "internal"}),  # where the devices are sent, shown; connect sets it
         ConfigField("apptoken", {"text": {"type": "password"}}, cast=str, required=False),
         # the other broker, when the connection is external
@@ -149,7 +149,7 @@ class ZendureDriver(Driver):
         self.broker = ZendureBroker(self)  # the own broker, used when no other broker is configured
 
         self.mqtt_connection = ""  # internal: the own broker, external: the one in mqtt_host; empty until connect reads it from an older setting
-        self.status = ""  # whether the connection works, or why not; set by connect and the MQTT callbacks
+        self.status = ""  # one of the status options: whether the connection works, or why not; set by connect and the MQTT callbacks
         self.on_save: Callable | None = None  # awaited with the driver after connect changed its settings itself; the coordinator stores them
         self.apptoken: str = ""
         self.cloud_url: str = ""
@@ -195,9 +195,9 @@ class ZendureDriver(Driver):
         # internal: the integration is the broker on its own LAN address; a taken port switches to the broker that holds it there, and that is stored
         if self.mqtt_connection == "internal":
             if await self.broker.start(self.local_ip):
-                self.status = f"listening on {self.local_ip}:{PORT}"
+                self.status = "listening"
             else:
-                self.status = f"port {PORT} on {self.local_ip} is taken, switched to the broker there"
+                self.status = "port_taken"
                 self.mqtt_connection, self.mqtt_host = "external", self.local_ip
                 if self.on_save is not None:
                     await self.on_save(self)
@@ -445,17 +445,17 @@ class ZendureDriver(Driver):
             client.loop_start()
             self._mqtt_clients[conn] = client
             _LOGGER.info("MQTT connecting to %s:%s", host, port)
-        except (ConnectionRefusedError, OSError, ValueError) as err:
+        except (ConnectionRefusedError, OSError, ValueError):
             _LOGGER.warning("MQTT connection failed to %s:%s", host, port)
-            # the configured broker shows why it is not reached; an empty host is a ValueError
+            # the configured broker shows it is not reached; an empty host is a ValueError
             if conn == ConnectionType.LOCAL:
-                self.status = f"{host}:{port} unreachable: {err}"
+                self.status = "unreachable"
 
     def _on_mqtt_connect(self, client: Any, userdata: Any, _flags: Any, rc: Any, _props: Any) -> None:
         _LOGGER.info("MQTT [%s] connected, rc=%s", userdata, rc)
         # the configured broker shows whether it let us in; a plain attribute, set on paho's thread
         if userdata == ConnectionType.LOCAL:
-            self.status = f"refused by {self.mqtt_host}:{self.mqtt_port}: {rc}" if rc.is_failure else f"connected to {self.mqtt_host}:{self.mqtt_port}"
+            self.status = "refused" if rc.is_failure else "connected"
             client.subscribe("/#")  # local broker: everything, discovery needs it
         # the mDNS addresses without a device yet; a waiting serial gets meter subscriptions that match nothing
         if userdata != ConnectionType.LOCAL:
@@ -472,14 +472,14 @@ class ZendureDriver(Driver):
 
     def _on_mqtt_disconnect(self, client: Any, userdata: Any, _flags: Any, rc: Any, _props: Any) -> None:
         _LOGGER.info("MQTT [%s] disconnected, rc=%s", userdata, rc)
-        # the configured broker shows the connection is gone, and why; a refusal stays, paho disconnects right after it
-        if userdata == ConnectionType.LOCAL and not self.status.startswith("refused"):
-            self.status = f"disconnected from {self.mqtt_host}:{self.mqtt_port}: {rc}"
+        # the configured broker shows the connection is gone; a refusal stays, paho disconnects right after it
+        if userdata == ConnectionType.LOCAL and self.status != "refused":
+            self.status = "disconnected"
 
     def _on_mqtt_connect_fail(self, client: Any, userdata: Any) -> None:
         # paho's thread could not reach the configured broker; it retries on its own
         if userdata == ConnectionType.LOCAL:
-            self.status = f"{self.mqtt_host}:{self.mqtt_port} unreachable"
+            self.status = "unreachable"
 
     def _on_mqtt_message(self, client: Any, userdata: Any, msg: Any) -> None:
         """Paho callback on its own network thread: hop onto the HA event loop, where all downstream work must run."""

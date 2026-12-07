@@ -14,7 +14,7 @@ from conftest import fake_hass
 from custom_components.zenmaster.config import Config
 from custom_components.zenmaster.coordinator import Coordinator
 from custom_components.zenmaster.distribution import Distribution
-from custom_components.zenmaster.zendure.broker import CIPHERS, PORT, ZendureBroker, masked, packet, text
+from custom_components.zenmaster.zendure.broker import CIPHERS, ZendureBroker, masked, packet, text
 from custom_components.zenmaster.zendure.device import ConnectionType
 from custom_components.zenmaster.zendure.driver import ZendureDriver
 
@@ -263,7 +263,7 @@ async def test_the_choice_drives_the_connection() -> None:
     driver, started, clients = connection_driver(True)
     await driver.connect()
     assert driver.mqtt_connection == "internal" and started == ["127.0.0.1"] and clients == []
-    assert driver.broker_host == "127.0.0.1" and driver.status == f"listening on 127.0.0.1:{PORT}"
+    assert driver.broker_host == "127.0.0.1" and driver.status == "listening"
     driver.mqtt_connection, driver.mqtt_host = "external", "10.0.0.5"
     await driver.connect()
     assert started == ["127.0.0.1"] and clients == [("10.0.0.5", 1883)] and driver.broker_host == "10.0.0.5"
@@ -275,7 +275,7 @@ async def test_a_taken_port_switches_to_the_broker_there_and_stores_it() -> None
     driver.on_save = lambda d: Coordinator._driver_save(SimpleNamespace(config=config), d)
     await driver.connect()
     assert started == ["127.0.0.1"] and clients == [("127.0.0.1", 1883)]
-    assert (driver.mqtt_connection, driver.mqtt_host, driver.status) == ("external", "127.0.0.1", f"port {PORT} on 127.0.0.1 is taken, switched to the broker there")
+    assert (driver.mqtt_connection, driver.mqtt_host, driver.status) == ("external", "127.0.0.1", "port_taken")
     assert {k: config.payload["zendure"][k] for k in ("mqtt_connection", "mqtt_host", "mqtt_port")} == {"mqtt_connection": "external", "mqtt_host": "127.0.0.1", "mqtt_port": 1883}
 
 
@@ -295,9 +295,9 @@ def test_the_status_keeps_a_refusal_and_shows_an_unreachable_broker() -> None:
     client = SimpleNamespace(subscribe=lambda *a: None, publish=lambda *a: None)
     driver._on_mqtt_connect(client, ConnectionType.LOCAL, None, ReasonCode(PacketTypes.CONNACK, "Not authorized"), None)
     driver._on_mqtt_disconnect(client, ConnectionType.LOCAL, None, ReasonCode(PacketTypes.DISCONNECT, "Unspecified error"), None)
-    assert driver.status == "refused by 10.0.0.5:1883: Not authorized"
+    assert driver.status == "refused"
     driver._on_mqtt_connect_fail(client, ConnectionType.LOCAL)
-    assert driver.status == "10.0.0.5:1883 unreachable"
+    assert driver.status == "unreachable"
     driver._on_mqtt_connect(client, ConnectionType.LOCAL, None, ReasonCode(PacketTypes.CONNACK, "Success"), None)
     driver._on_mqtt_disconnect(client, ConnectionType.LOCAL, None, ReasonCode(PacketTypes.DISCONNECT, "Unspecified error"), None)
-    assert driver.status == "disconnected from 10.0.0.5:1883: Unspecified error"
+    assert driver.status == "disconnected"

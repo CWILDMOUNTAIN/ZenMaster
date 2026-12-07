@@ -840,6 +840,14 @@
       "mqtt_connection": {
         "internal": "Internal",
         "external": "External"
+      },
+      "status": {
+        "listening": "Listening",
+        "port_taken": "Port taken, switched to the broker there",
+        "connected": "Connected",
+        "refused": "Login refused",
+        "disconnected": "Disconnected",
+        "unreachable": "Unreachable"
       }
     },
     "ui": {
