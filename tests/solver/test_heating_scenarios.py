@@ -314,7 +314,7 @@ class _Hass:
         return SimpleNamespace(state=self.value, attributes={"min": 20.0, "step": 1.0})
 
     async def async_call(self, domain: str, service: str, data: dict, blocking: bool = False) -> None:
-        self.calls.append((domain, service, data["value"]))
+        self.calls.append((domain, service, data.get("value", data["entity_id"])))
 
     def async_create_task(self, coro) -> None:
         asyncio.run(coro)
@@ -329,6 +329,49 @@ def test_a_setpoint_someone_else_changed_goes_back() -> None:
     h.hass.value, h.hass.calls = "20.0", []
     h.write_setpoint(None)
     assert h.hass.calls == [], "20 already holds, nothing is written"
+
+
+def test_sg_ready_sets_the_contacts_of_each_state() -> None:
+    # both contacts off at the start: a fill is 0 1, the rest normal 0 0 or blocked 1 0, a forced disinfection 1 1
+    h = _boiler()
+    h.boiler_control, h.sg_switch1, h.sg_switch2, h.hass = "sgready", "switch.sg1", "switch.sg2", _Hass("off")
+    for rest, disinfect, degrees, want in (("normal", False, 50.0, [("homeassistant", "turn_on", "switch.sg2")]), ("normal", False, None, []), ("blocked", False, None, [("homeassistant", "turn_on", "switch.sg1")]), ("normal", True, 60.0, [("homeassistant", "turn_on", "switch.sg1"), ("homeassistant", "turn_on", "switch.sg2")])):
+        h.sg_rest, h.sg_legionella, h._disinfect, h.hass.calls = rest, "forced", disinfect, []
+        h.write_setpoint(degrees)
+        assert h.hass.calls == want, f"{rest}, disinfect {disinfect}, {degrees} must switch {want}"
+
+
+def test_sg_ready_leaves_contacts_that_already_hold() -> None:
+    # 0 1 already on the contacts: a fill switches nothing; the rest normal switches contact 2 off
+    h = _boiler()
+    h.boiler_control, h.sg_switch1, h.sg_switch2, h.hass = "sgready", "switch.sg1", "switch.sg2", _Hass("off")
+    h.hass.get = lambda entity_id: SimpleNamespace(state="on" if entity_id == "switch.sg2" else "off", attributes={})
+    h.write_setpoint(50.0)
+    assert h.hass.calls == [], "both contacts hold the fill, nothing is switched"
+    h.write_setpoint(None)
+    assert h.hass.calls == [("homeassistant", "turn_off", "switch.sg2")]
+
+
+def test_sg_ready_release_goes_to_normal() -> None:
+    # blocked as the rest state and 1 0 on the contacts: a release hands the unit back at normal, contact 1 off
+    h = _boiler()
+    h.boiler_control, h.sg_switch1, h.sg_switch2, h.sg_rest, h.hass = "sgready", "switch.sg1", "switch.sg2", "blocked", _Hass("off")
+    h.hass.get = lambda entity_id: SimpleNamespace(state="on" if entity_id == "switch.sg1" else "off", attributes={})
+    h.release()
+    assert h.hass.calls == [("homeassistant", "turn_off", "switch.sg1")]
+
+
+def test_a_switch_is_on_for_a_fill_and_off_outside_one() -> None:
+    # the switch off at the start: a fill switches it on, the rest finds it off and leaves it
+    h = _boiler()
+    h.boiler_control, h.boiler_switch, h.hass = "switch", "switch.boiler", _Hass("off")
+    h.write_setpoint(50.0)
+    h.write_setpoint(None)
+    assert h.hass.calls == [("homeassistant", "turn_on", "switch.boiler")]
+    # on after the fill: the rest switches it off
+    h.hass.value, h.hass.calls = "on", []
+    h.write_setpoint(None)
+    assert h.hass.calls == [("homeassistant", "turn_off", "switch.boiler")]
 
 
 def _balance_kwh(sun: float, wind: float) -> float:

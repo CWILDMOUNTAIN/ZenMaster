@@ -231,12 +231,24 @@
               "data": {
                 "temp_entity": "Czujnik temperatury",
                 "power_entity": "Pomiar mocy",
-                "setpoint_entity": "Wartość zadana"
+                "setpoint_entity": "Wartość zadana",
+                "boiler_control": "Sterowanie",
+                "boiler_switch": "Przełącznik",
+                "sg_switch1": "Styk SG Ready 1",
+                "sg_switch2": "Styk SG Ready 2",
+                "sg_rest": "Stan spoczynkowy",
+                "sg_legionella": "Stan cyklu antylegionella"
               },
               "data_description": {
                 "temp_entity": "Czujnik mierzący temperaturę tego zasobnika.",
                 "power_entity": "Czujnik z mocą elektryczną lub prądem tego urządzenia. Ampery są przeliczane na waty na podstawie fazy.",
-                "setpoint_entity": "Encja number z żądaną temperaturą w stopniach."
+                "setpoint_entity": "Encja number z żądaną temperaturą w stopniach.",
+                "boiler_control": "Jak ZenMaster steruje bojlerem: wartością zadaną w stopniach, przełącznikiem, który włącza się i wyłącza, albo przez SG Ready (Smart Grid Ready: dwa styki, które razem dają cztery stany).",
+                "boiler_switch": "Przełącznik, który włącza się na czas napełniania i wyłącza, gdy zbiornik osiągnie temperaturę.",
+                "sg_switch1": "Przełącznik pierwszego styku SG Ready.",
+                "sg_switch2": "Przełącznik drugiego styku SG Ready.",
+                "sg_rest": "Stan poza napełnianiem: normalny zostawia pracę własnemu termostatowi, zablokowany utrzymuje pompę ciepła wyłączoną.",
+                "sg_legionella": "Stan podczas cyklu antylegionella: zalecany prosi pompę ciepła o pracę, wymuszony ją wymusza."
               }
             }
           }
@@ -256,12 +268,24 @@
               "data": {
                 "temp_entity": "Czujnik temperatury",
                 "power_entity": "Pomiar mocy",
-                "setpoint_entity": "Wartość zadana"
+                "setpoint_entity": "Wartość zadana",
+                "boiler_control": "Sterowanie",
+                "boiler_switch": "Przełącznik",
+                "sg_switch1": "Styk SG Ready 1",
+                "sg_switch2": "Styk SG Ready 2",
+                "sg_rest": "Stan spoczynkowy",
+                "sg_legionella": "Stan cyklu antylegionella"
               },
               "data_description": {
                 "temp_entity": "Czujnik mierzący temperaturę tego zasobnika.",
                 "power_entity": "Czujnik z mocą elektryczną lub prądem tego urządzenia. Ampery są przeliczane na waty na podstawie fazy.",
-                "setpoint_entity": "Encja number z żądaną temperaturą w stopniach."
+                "setpoint_entity": "Encja number z żądaną temperaturą w stopniach.",
+                "boiler_control": "Jak ZenMaster steruje bojlerem: wartością zadaną w stopniach, przełącznikiem, który włącza się i wyłącza, albo przez SG Ready (Smart Grid Ready: dwa styki, które razem dają cztery stany).",
+                "boiler_switch": "Przełącznik, który włącza się na czas napełniania i wyłącza, gdy zbiornik osiągnie temperaturę.",
+                "sg_switch1": "Przełącznik pierwszego styku SG Ready.",
+                "sg_switch2": "Przełącznik drugiego styku SG Ready.",
+                "sg_rest": "Stan poza napełnianiem: normalny zostawia pracę własnemu termostatowi, zablokowany utrzymuje pompę ciepła wyłączoną.",
+                "sg_legionella": "Stan podczas cyklu antylegionella: zalecany prosi pompę ciepła o pracę, wymuszony ją wymusza."
               }
             }
           }
@@ -576,6 +600,30 @@
         "name": "Nastawa z encji",
         "description": "Termostat (climate), liczba lub czujnik, który ustala nastawę. Puste: nastawa powyżej."
       },
+      "boiler_control": {
+        "name": "Sterowanie",
+        "description": "Jak ZenMaster steruje bojlerem: wartością zadaną w stopniach, przełącznikiem, który włącza się i wyłącza, albo przez SG Ready (Smart Grid Ready: dwa styki, które razem dają cztery stany)."
+      },
+      "boiler_switch": {
+        "name": "Przełącznik",
+        "description": "Przełącznik, który włącza się na czas napełniania i wyłącza, gdy zbiornik osiągnie temperaturę."
+      },
+      "sg_switch1": {
+        "name": "Styk SG Ready 1",
+        "description": "Przełącznik pierwszego styku SG Ready."
+      },
+      "sg_switch2": {
+        "name": "Styk SG Ready 2",
+        "description": "Przełącznik drugiego styku SG Ready."
+      },
+      "sg_rest": {
+        "name": "Stan spoczynkowy",
+        "description": "Stan poza napełnianiem: normalny zostawia pracę własnemu termostatowi, zablokowany utrzymuje pompę ciepła wyłączoną."
+      },
+      "sg_legionella": {
+        "name": "Stan cyklu antylegionella",
+        "description": "Stan podczas cyklu antylegionella: zalecany prosi pompę ciepła o pracę, wymuszony ją wymusza."
+      },
       "ambient_entity": {
         "name": "Czujnik otoczenia",
         "description": "Czujnik w pomieszczeniu, w którym stoi zbiornik. Puste: używana jest ustawiona temperatura otoczenia."
@@ -832,6 +880,19 @@
         "pause": "Pauza/wznowienie",
         "remote": "Zdalny start",
         "automation": "Automatyzacja"
+      },
+      "boiler_control": {
+        "temperature": "Temperatura",
+        "sgready": "SG Ready",
+        "switch": "Przełącznik"
+      },
+      "sg_rest": {
+        "normal": "Normalny",
+        "blocked": "Zablokowany"
+      },
+      "sg_legionella": {
+        "recommended": "Zalecany",
+        "forced": "Wymuszony"
       },
       "mqtt_connection": {
         "internal": "Wewnętrzne",

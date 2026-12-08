@@ -231,12 +231,24 @@
               "data": {
                 "temp_entity": "Capteur de température",
                 "power_entity": "Mesure de puissance",
-                "setpoint_entity": "Consigne"
+                "setpoint_entity": "Consigne",
+                "boiler_control": "Pilotage",
+                "boiler_switch": "Interrupteur",
+                "sg_switch1": "Contact SG Ready 1",
+                "sg_switch2": "Contact SG Ready 2",
+                "sg_rest": "État de repos",
+                "sg_legionella": "État du cycle anti-légionelle"
               },
               "data_description": {
                 "temp_entity": "Le capteur qui mesure la température de ce stockage.",
                 "power_entity": "Capteur de la puissance électrique ou du courant de cet appareil. Les ampères sont convertis en watts à l'aide de la phase.",
-                "setpoint_entity": "Nombre contenant la température souhaitée en degrés."
+                "setpoint_entity": "Nombre contenant la température souhaitée en degrés.",
+                "boiler_control": "Comment ZenMaster pilote le chauffe-eau : par une consigne en degrés, par un interrupteur qui s'allume et s'éteint, ou par SG Ready (Smart Grid Ready : deux contacts qui donnent ensemble quatre états).",
+                "boiler_switch": "Interrupteur qui s'allume pour un remplissage et s'éteint quand le ballon a atteint sa température.",
+                "sg_switch1": "Interrupteur du premier contact SG Ready.",
+                "sg_switch2": "Interrupteur du second contact SG Ready.",
+                "sg_rest": "L'état hors remplissage : normal laisse faire le thermostat de l'appareil, bloqué maintient la pompe à chaleur à l'arrêt.",
+                "sg_legionella": "L'état pendant un cycle anti-légionelle : recommandé demande à la pompe à chaleur de tourner, forcé l'y oblige."
               }
             }
           }
@@ -256,12 +268,24 @@
               "data": {
                 "temp_entity": "Capteur de température",
                 "power_entity": "Mesure de puissance",
-                "setpoint_entity": "Consigne"
+                "setpoint_entity": "Consigne",
+                "boiler_control": "Pilotage",
+                "boiler_switch": "Interrupteur",
+                "sg_switch1": "Contact SG Ready 1",
+                "sg_switch2": "Contact SG Ready 2",
+                "sg_rest": "État de repos",
+                "sg_legionella": "État du cycle anti-légionelle"
               },
               "data_description": {
                 "temp_entity": "Le capteur qui mesure la température de ce stockage.",
                 "power_entity": "Capteur de la puissance électrique ou du courant de cet appareil. Les ampères sont convertis en watts à l'aide de la phase.",
-                "setpoint_entity": "Nombre contenant la température souhaitée en degrés."
+                "setpoint_entity": "Nombre contenant la température souhaitée en degrés.",
+                "boiler_control": "Comment ZenMaster pilote le chauffe-eau : par une consigne en degrés, par un interrupteur qui s'allume et s'éteint, ou par SG Ready (Smart Grid Ready : deux contacts qui donnent ensemble quatre états).",
+                "boiler_switch": "Interrupteur qui s'allume pour un remplissage et s'éteint quand le ballon a atteint sa température.",
+                "sg_switch1": "Interrupteur du premier contact SG Ready.",
+                "sg_switch2": "Interrupteur du second contact SG Ready.",
+                "sg_rest": "L'état hors remplissage : normal laisse faire le thermostat de l'appareil, bloqué maintient la pompe à chaleur à l'arrêt.",
+                "sg_legionella": "L'état pendant un cycle anti-légionelle : recommandé demande à la pompe à chaleur de tourner, forcé l'y oblige."
               }
             }
           }
@@ -576,6 +600,30 @@
         "name": "Consigne depuis une entité",
         "description": "Un thermostat (climate), un nombre ou un capteur qui fixe la consigne. Vide : la consigne ci-dessus."
       },
+      "boiler_control": {
+        "name": "Pilotage",
+        "description": "Comment ZenMaster pilote le chauffe-eau : par une consigne en degrés, par un interrupteur qui s'allume et s'éteint, ou par SG Ready (Smart Grid Ready : deux contacts qui donnent ensemble quatre états)."
+      },
+      "boiler_switch": {
+        "name": "Interrupteur",
+        "description": "Interrupteur qui s'allume pour un remplissage et s'éteint quand le ballon a atteint sa température."
+      },
+      "sg_switch1": {
+        "name": "Contact SG Ready 1",
+        "description": "Interrupteur du premier contact SG Ready."
+      },
+      "sg_switch2": {
+        "name": "Contact SG Ready 2",
+        "description": "Interrupteur du second contact SG Ready."
+      },
+      "sg_rest": {
+        "name": "État de repos",
+        "description": "L'état hors remplissage : normal laisse faire le thermostat de l'appareil, bloqué maintient la pompe à chaleur à l'arrêt."
+      },
+      "sg_legionella": {
+        "name": "État du cycle anti-légionelle",
+        "description": "L'état pendant un cycle anti-légionelle : recommandé demande à la pompe à chaleur de tourner, forcé l'y oblige."
+      },
       "ambient_entity": {
         "name": "Capteur ambiant",
         "description": "Capteur dans la pièce où se trouve le ballon. Vide : la température ambiante configurée est utilisée."
@@ -832,6 +880,19 @@
         "pause": "Pause/reprise",
         "remote": "Démarrage à distance",
         "automation": "Automatisation"
+      },
+      "boiler_control": {
+        "temperature": "Température",
+        "sgready": "SG Ready",
+        "switch": "Interrupteur"
+      },
+      "sg_rest": {
+        "normal": "Normal",
+        "blocked": "Bloqué"
+      },
+      "sg_legionella": {
+        "recommended": "Recommandé",
+        "forced": "Forcé"
       },
       "mqtt_connection": {
         "internal": "Interne",

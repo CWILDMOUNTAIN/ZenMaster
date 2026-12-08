@@ -231,12 +231,24 @@
               "data": {
                 "temp_entity": "Temperature sensor",
                 "power_entity": "Power measurement",
-                "setpoint_entity": "Setpoint"
+                "setpoint_entity": "Setpoint",
+                "boiler_control": "Control",
+                "boiler_switch": "Switch",
+                "sg_switch1": "SG Ready contact 1",
+                "sg_switch2": "SG Ready contact 2",
+                "sg_rest": "Rest state",
+                "sg_legionella": "Legionella run state"
               },
               "data_description": {
                 "temp_entity": "The sensor that measures the temperature of this store.",
                 "power_entity": "Sensor with the electrical power or the current of this device. Amperes are converted to watts using the phase.",
-                "setpoint_entity": "Number holding the wanted temperature in degrees."
+                "setpoint_entity": "Number holding the wanted temperature in degrees.",
+                "boiler_control": "How ZenMaster controls the boiler: with a setpoint in degrees, with a switch that goes on and off, or with SG Ready (Smart Grid Ready: two contacts that together set four states).",
+                "boiler_switch": "Switch that goes on for a fill and off when the tank has reached its temperature.",
+                "sg_switch1": "Switch for the first SG Ready contact.",
+                "sg_switch2": "Switch for the second SG Ready contact.",
+                "sg_rest": "The state outside a fill: normal leaves it to the unit's own thermostat, blocked keeps the heat pump off.",
+                "sg_legionella": "The state during a legionella run: recommended asks the heat pump to run, forced makes it run."
               }
             }
           }
@@ -256,12 +268,24 @@
               "data": {
                 "temp_entity": "Temperature sensor",
                 "power_entity": "Power measurement",
-                "setpoint_entity": "Setpoint"
+                "setpoint_entity": "Setpoint",
+                "boiler_control": "Control",
+                "boiler_switch": "Switch",
+                "sg_switch1": "SG Ready contact 1",
+                "sg_switch2": "SG Ready contact 2",
+                "sg_rest": "Rest state",
+                "sg_legionella": "Legionella run state"
               },
               "data_description": {
                 "temp_entity": "The sensor that measures the temperature of this store.",
                 "power_entity": "Sensor with the electrical power or the current of this device. Amperes are converted to watts using the phase.",
-                "setpoint_entity": "Number holding the wanted temperature in degrees."
+                "setpoint_entity": "Number holding the wanted temperature in degrees.",
+                "boiler_control": "How ZenMaster controls the boiler: with a setpoint in degrees, with a switch that goes on and off, or with SG Ready (Smart Grid Ready: two contacts that together set four states).",
+                "boiler_switch": "Switch that goes on for a fill and off when the tank has reached its temperature.",
+                "sg_switch1": "Switch for the first SG Ready contact.",
+                "sg_switch2": "Switch for the second SG Ready contact.",
+                "sg_rest": "The state outside a fill: normal leaves it to the unit's own thermostat, blocked keeps the heat pump off.",
+                "sg_legionella": "The state during a legionella run: recommended asks the heat pump to run, forced makes it run."
               }
             }
           }
@@ -576,6 +600,30 @@
         "name": "Setpoint from entity",
         "description": "A thermostat (climate), number or sensor that sets the setpoint. Empty: the setpoint above."
       },
+      "boiler_control": {
+        "name": "Control",
+        "description": "How ZenMaster controls the boiler: with a setpoint in degrees, with a switch that goes on and off, or with SG Ready (Smart Grid Ready: two contacts that together set four states)."
+      },
+      "boiler_switch": {
+        "name": "Switch",
+        "description": "Switch that goes on for a fill and off when the tank has reached its temperature."
+      },
+      "sg_switch1": {
+        "name": "SG Ready contact 1",
+        "description": "Switch for the first SG Ready contact."
+      },
+      "sg_switch2": {
+        "name": "SG Ready contact 2",
+        "description": "Switch for the second SG Ready contact."
+      },
+      "sg_rest": {
+        "name": "Rest state",
+        "description": "The state outside a fill: normal leaves it to the unit's own thermostat, blocked keeps the heat pump off."
+      },
+      "sg_legionella": {
+        "name": "Legionella run state",
+        "description": "The state during a legionella run: recommended asks the heat pump to run, forced makes it run."
+      },
       "ambient_entity": {
         "name": "Ambient sensor",
         "description": "Sensor in the room the tank stands in. Empty uses the configured ambient temperature."
@@ -832,6 +880,19 @@
         "pause": "Pause/resume",
         "remote": "Remote start",
         "automation": "Automation"
+      },
+      "boiler_control": {
+        "temperature": "Temperature",
+        "sgready": "SG Ready",
+        "switch": "Switch"
+      },
+      "sg_rest": {
+        "normal": "Normal",
+        "blocked": "Blocked"
+      },
+      "sg_legionella": {
+        "recommended": "Recommended",
+        "forced": "Forced"
       },
       "mqtt_connection": {
         "internal": "Internal",

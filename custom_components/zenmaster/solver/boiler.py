@@ -29,6 +29,8 @@ _LONG_RUN = 0.5  # hours of running that mix the tank
 _CURVE_T = (-7.0, 0.0, 7.0, 15.0, 21.0)
 _CURVE_W35 = (3.05, 3.59, 4.13, 4.60, 4.99)
 _CURVE_W55 = (2.22, 2.62, 3.01, 3.35, 3.63)
+# the four SG Ready states as contact 1 and contact 2, fixed by the standard
+_SG = {"blocked": (True, False), "normal": (False, False), "recommended": (False, True), "forced": (True, True)}
 
 
 class BoilerHeatPump(Heating):
@@ -39,7 +41,13 @@ class BoilerHeatPump(Heating):
     CAL_DAYS = 1
     ACTIONS = [Action("start", "Start", "play", ("none",))]  # a fill now, for one that was broken off
     TILES = ["temp_entity", "top_entity", "bottom_entity", "setpoint_entity"]
-    CONFIG = [*_LINK, ConfigField("setpoint_entity", {"entity": {"filter": [{"domain": "number", "device_class": "temperature"}]}}, cast=str, required=False, section_key="link"),
+    CONFIG = [*_LINK, ConfigField("boiler_control", {"select": {"options": [{"value": "temperature", "label": "Temperatuur"}, {"value": "sgready", "label": "SG Ready"}, {"value": "switch", "label": "Schakelaar"}]}}, cast=str, section_key="link"),
+              ConfigField("setpoint_entity", {"entity": {"filter": [{"domain": "number", "device_class": "temperature"}]}}, cast=str, required=False, section_key="link", visible_when={"boiler_control": ["temperature"]}),
+              ConfigField("boiler_switch", {"entity": {"domain": "switch"}}, cast=str, required=False, section_key="link", visible_when={"boiler_control": ["switch"]}),
+              ConfigField("sg_switch1", {"entity": {"domain": "switch"}}, cast=str, required=False, section_key="link", visible_when={"boiler_control": ["sgready"]}),
+              ConfigField("sg_switch2", {"entity": {"domain": "switch"}}, cast=str, required=False, section_key="link", visible_when={"boiler_control": ["sgready"]}),
+              ConfigField("sg_rest", {"select": {"options": [{"value": "normal", "label": "Normaal"}, {"value": "blocked", "label": "Geblokkeerd"}]}}, cast=str, section_key="link", visible_when={"boiler_control": ["sgready"]}),
+              ConfigField("sg_legionella", {"select": {"options": [{"value": "recommended", "label": "Aanbevolen"}, {"value": "forced", "label": "Geforceerd"}]}}, cast=str, section_key="link", visible_when={"boiler_control": ["sgready"]}),
               ConfigField("bottom_entity", {"entity": {"filter": [{"domain": "sensor", "device_class": "temperature"}]}}, cast=str, required=False, section_key="link"),
               ConfigField("top_entity", {"entity": {"filter": [{"domain": "sensor", "device_class": "temperature"}]}}, cast=str, required=False, section_key="link"),
               MANAGE, *_BAND, _AMBIENT, _AMBIENT_ENTITY,
@@ -58,6 +66,10 @@ class BoilerHeatPump(Heating):
         # the settings: the top never under t_min, t_max the limit of the unit and the disinfection
         self.t_min, self.t_max = 38.0, 60.0
         self.setpoint_entity = ""
+        # instead of the setpoint a switch, or SG Ready: the two contacts, the state outside a fill and the state of a disinfection
+        self.boiler_control = "temperature"
+        self.boiler_switch = self.sg_switch1 = self.sg_switch2 = ""
+        self.sg_rest, self.sg_legionella = "normal", "recommended"
         self.bottom_entity = self.top_entity = ""  # optional
         self.sensor_height = "midden"
         self.legionella = False
@@ -99,7 +111,7 @@ class BoilerHeatPump(Heating):
     def release(self) -> None:
         # hands the tank back to its own thermostat: no run in progress, setpoint parked
         self._target, self._fill = 0.0, 0.0
-        self.write_setpoint(None)
+        self.write_setpoint(None, "normal")
 
     def entry_config(self, lp: LpSolver) -> None:
         # the phase from the config, the power column, and the sensors the tank and the model follow
@@ -118,8 +130,14 @@ class BoilerHeatPump(Heating):
     def on_top(self, degrees: float) -> None:
         self._top = degrees
 
-    def write_setpoint(self, degrees: float | None) -> None:
+    def write_setpoint(self, degrees: float | None, rest: str = "") -> None:
         # write the setpoint: a temperature to run for, None to park it at the entity minimum and stop
+        # a switch is on for a fill and off outside one. SG Ready: a fill asks for recommended, a disinfection and the rest for the state chosen for them, a release for the rest state it names; only a contact that differs is switched
+        if self.boiler_control != "temperature" and self.hass is not None:
+            for entity, on in [(self.boiler_switch, degrees is not None)] if self.boiler_control == "switch" else zip((self.sg_switch1, self.sg_switch2), _SG[(rest or self.sg_rest) if degrees is None else self.sg_legionella if self._disinfect else "recommended"]):
+                if entity and getattr(self.hass.states.get(entity), "state", None) != ("on" if on else "off"):
+                    self.hass.async_create_task(self.hass.services.async_call("homeassistant", "turn_on" if on else "turn_off", {"entity_id": entity}, blocking=False))
+            return
         if not self.setpoint_entity or self.hass is None:
             return
         state = self.hass.states.get(self.setpoint_entity)

@@ -51,6 +51,19 @@ flowchart TD
     H -->|yes| I[Park setpoint at minimum]
 ```
 
+### Control: temperature, switch or SG Ready
+
+`boiler_control` picks how ZenMaster talks to the unit. With `temperature` (the default) it writes the target to `setpoint_entity`, as described above. With `switch` it switches `boiler_switch` on for a fill and off when the tank sensor reaches the target, for a unit behind a relay or a smart plug. With `sgready` (Smart Grid Ready) it drives two relay contacts, `sg_switch1` and `sg_switch2`, that together give four states, fixed by the standard:
+
+| State | Contact 1 | Contact 2 |
+|---|---|---|
+| blocked | on | off |
+| normal | off | off |
+| recommended | off | on |
+| forced | on | on |
+
+A daily fill sets `recommended`. A legionella disinfection sets the state chosen in `sg_legionella` (`recommended` or `forced`). Outside a fill the contacts go to the state chosen in `sg_rest` (`normal` or `blocked`). When the unit is no longer managed, the contacts go to `normal`, also with `blocked` as the rest state, so the unit runs on its own thermostat again. Only a contact whose state differs is switched. With a switch or SG Ready there is no setpoint to write: the unit's own thermostat sets the upper limit, and ZenMaster ends the fill by switching back to the rest state when the tank sensor reaches the target.
+
 ### The layered tank
 
 The tank is ten layers from bottom to top. The heat of each step goes into the bottom layer (where the coil is) and `mix()` lets it rise: whenever a layer is warmer than the one above it, the two merge into their average until the column is stable, keeping the total heat. Every layer then loses to the room at its own time constant. The room is the `ambient_entity` sensor, or the fixed `ambient` value.
