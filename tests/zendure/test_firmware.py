@@ -3,6 +3,8 @@
 import asyncio
 import time
 
+import pytest
+
 from test_local_api import Client, make_driver, make_solarflow
 from custom_components.zenmaster.update import HaUpdate
 from custom_components.zenmaster.zendure import local_api
@@ -12,6 +14,11 @@ from custom_components.zenmaster.zendure.local_api import answer
 from custom_components.zenmaster.zendure.local_api import connect as local_connect
 
 HaUpdate.add = staticmethod(lambda *a, **k: None)  # no HA platform in tests
+
+
+class UpdateError(Exception):
+    # HomeAssistantError is a dummy class in tests; this one can be raised
+    pass
 
 # the account's answer for SF1600_62 (17 November), trimmed to what is used
 ENTRY = {"id": 424, "upgradeVersion": "2.0.30", "firmwareList": [{"moduleName": "ESP32", "version": "3.0.21", "intVersion": "12309", "firmwareId": "1683", "fileLen": "1956576", "sign": "6681", "md5": "522cd16977f7d22ce1b721204b9e79b2", "firmwareUrl": "https://zendure-app-pre.s3.amazonaws.com/upload/2026-11-07/zenSDK_solarFlow1600AC_esp32c3_3.0.21_20261107_104342.bin"}]}
@@ -47,9 +54,10 @@ async def test_install_and_progress() -> None:
         entity = device.entities["firmware"]
         assert (entity._attr_installed_version, entity._attr_latest_version) == ("3.0.18", "3.0.21")
 
-        # install: the files fetched, the list at the API, the device told
-        await entity.async_install(None, False)
-        assert fetched == [424] and entity._attr_in_progress
+        # install: the files fetched, the list at the API, the device told; the install waits until the update ends
+        install = asyncio.create_task(entity.async_install(None, False))
+        await asyncio.sleep(0)
+        assert fetched == [424] and entity._attr_in_progress and not install.done()
         assert client.sent[-1][0] == "iot/65174u/Cd3wbW9V/firmware/download"
         status, data = answer(driver, "192.168.1.24", "zen-iot/ota/preFetch", {"deviceKey": "Cd3wbW9V"})
         assert status == 200 and data["data"]["id"] == 424
@@ -58,16 +66,21 @@ async def test_install_and_progress() -> None:
         driver._on_device_message(client, ConnectionType.LOCAL, "/65174u/Cd3wbW9V/firmware/download/progress", "65174u", "Cd3wbW9V", "firmware/download/progress", {"progress": 40, "success": True})
         assert entity._attr_update_percentage == 36
         driver._on_device_message(client, ConnectionType.LOCAL, "/65174u/Cd3wbW9V/firmware/upgrade/progress", "65174u", "Cd3wbW9V", "firmware/upgrade/progress", {"progress": 50})
-        assert entity._attr_update_percentage == 95 and entity._attr_in_progress
+        assert entity._attr_update_percentage == 95 and entity._attr_in_progress and not install.done()
         driver._on_device_message(client, ConnectionType.LOCAL, "/65174u/Cd3wbW9V/firmware/upgrade/progress", "65174u", "Cd3wbW9V", "firmware/upgrade/progress", {"progress": 100, "success": True, "complete": 1})
         assert not entity._attr_in_progress and device.sn not in driver.ota and not driver.ota_watch
+        await asyncio.wait_for(install, 1)
 
         # a second install stays busy without progress messages until the device reports the version on offer
-        await entity.async_install(None, False)
+        install = asyncio.create_task(entity.async_install(None, False))
+        await asyncio.sleep(0)
         for running, busy in ((12306, True), (12309, False)):
             driver._on_device_message(client, ConnectionType.LOCAL, "/65174u/Cd3wbW9V/firmware/report", "65174u", "Cd3wbW9V", "firmware/report", {"modules": [{"module": "ESP32", "version": running}]})
             assert entity._attr_in_progress is busy and entity._attr_update_percentage is None and (device.sn in driver.ota) is busy
+            await asyncio.sleep(0)
+            assert install.done() is not busy
         assert entity._attr_installed_version == entity._attr_latest_version == "3.0.21" and not driver.ota_watch
+        await install
     finally:
         device.unload()
 
@@ -84,20 +97,29 @@ async def test_a_failed_or_silent_update_ends_with_a_warning(caplog, monkeypatch
     driver.catalog.fetch = fetch
     driver.catalog.entries = {device.sn: ENTRY}
     monkeypatch.setattr(local_api, "OTA_TIMEOUT", 0.01)
+    monkeypatch.setattr(local_api, "HomeAssistantError", UpdateError)
     try:
         driver._on_device_message(client, ConnectionType.LOCAL, "/65174u/Cd3wbW9V/firmware/report", "65174u", "Cd3wbW9V", "firmware/report", {"modules": [{"module": "ESP32", "version": 12306}]})
         entity = device.entities["firmware"]
 
-        # complete 2 ends the update as failed, with the reason in the log
-        await entity.async_install(None, False)
+        # complete 2 ends the update as failed, with the reason in the log and in the error of the install
+        install = asyncio.create_task(entity.async_install(None, False))
+        await asyncio.sleep(0)
         driver._on_device_message(client, ConnectionType.LOCAL, "/65174u/Cd3wbW9V/firmware/upgrade/progress", "65174u", "Cd3wbW9V", "firmware/upgrade/progress", {"progress": 30, "complete": 2, "errorReason": "md5"})
         assert not entity._attr_in_progress and device.sn not in driver.ota and not driver.ota_watch and "failed: md5" in caplog.text
+        with pytest.raises(UpdateError) as err:
+            await install
+        assert str(err.value) == f"{device.name}: firmware update failed: md5"
 
         # no progress message within the wait ends it as failed too
-        await entity.async_install(None, False)
+        install = asyncio.create_task(entity.async_install(None, False))
+        await asyncio.sleep(0)
         assert entity._attr_in_progress
         await asyncio.sleep(0.05)
         assert not entity._attr_in_progress and device.sn not in driver.ota and "no progress message" in caplog.text
+        with pytest.raises(UpdateError) as err:
+            await install
+        assert str(err.value) == f"{device.name}: firmware update failed: no progress message in 0.01 s"
     finally:
         local_api.unload(driver)
         device.unload()

@@ -127,6 +127,7 @@ def local(driver: ZendureDriver) -> None:
     driver.firmware_dir = driver.hass.config.path(f"{DOMAIN}_firmware") if hasattr(getattr(driver.hass, "config", None), "path") else ""
     driver.ota = {}  # serial -> the pending firmware update, the list the device fetches from the API
     driver.ota_watch = {}  # serial -> the timer that ends a pending update without progress messages
+    driver.ota_wait = {}  # serial -> the future the install waits on until its update ends
     driver.firmware_checked = 0.0  # hidden: when the firmware list was last fetched, kept over a restart
     driver.firmware_catalog = {}  # hidden: the fetched firmware list, shown after a restart without a login
     # the account settings at the end of the driver's own list; the class list stays as it is
@@ -182,6 +183,10 @@ def unload(driver: ZendureDriver) -> None:
     for timer in driver.ota_watch.values():
         timer.cancel()
     driver.ota_watch.clear()
+    # no install waits on an update after the unload
+    for wait in driver.ota_wait.values():
+        wait.cancel()
+    driver.ota_wait.clear()
 
 
 def device_message(driver: ZendureDriver, d: Any, client: Any, prodkey: str, deviceid: str, topic: str, payload: dict) -> None:
@@ -251,6 +256,12 @@ def _firmware_end(driver: ZendureDriver, d: Any, failed: str | None = None) -> N
     driver.ota.pop(d.sn, None)
     if failed:
         _LOGGER.warning("Zendure firmware update of %s failed: %s", d.name, failed)
+    # the waiting install ends: done, or failed with the reason
+    if (wait := driver.ota_wait.pop(d.sn, None)) is not None and not wait.done():
+        if failed:
+            wait.set_exception(HomeAssistantError(f"{d.name}: firmware update failed: {failed}"))
+        else:
+            wait.set_result(None)
     _firmware_show(driver, d)
 
 
@@ -264,6 +275,11 @@ async def _firmware_install(driver: ZendureDriver, entity: HaUpdate) -> None:
     d.mqtt_publish("firmware/download", {})
     _firmware_watch(driver, d)
     _firmware_show(driver, d)
+    # the install returns when the update ends; a wait left over for this device ends first
+    if (wait := driver.ota_wait.pop(d.sn, None)) is not None:
+        wait.cancel()
+    driver.ota_wait[d.sn] = wait = driver.hass.loop.create_future()
+    await wait
 
 
 def register_reply(driver: ZendureDriver, client: Any, msg_topic: str) -> None:
