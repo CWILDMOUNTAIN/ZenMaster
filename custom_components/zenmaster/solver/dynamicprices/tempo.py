@@ -29,13 +29,12 @@ class TempoProvider(Provider):
         tail, delta_sum, n = 12, 0.0, 0
         try:
             colours = {d["dateJour"]: _COLOURS[d["codeJour"] - 1] for d in days if d["codeJour"]}
+            blue, white = ({rate: float(tariffs[c + rate]) for rate in ("HC", "HP")} for c in _COLOURS[:2])
             for slot in range(buy.size):
-                local = datetime.fromtimestamp(base + slot * 900, now.tzinfo)
-                if not (colour := colours.get((local - timedelta(hours=6)).date().isoformat())):
+                day, rate = _quarter(datetime.fromtimestamp(base + slot * 900, now.tzinfo), spans)
+                if not (colour := colours.get(day.isoformat())):
                     continue
-                minute = local.hour * 60 + local.minute
-                offpeak = any(a <= minute < b if a < b else minute >= a or minute < b for a, b in spans)
-                buy[slot] = float(tariffs[colour + ("HC" if offpeak else "HP")])
+                buy[slot] = float(tariffs[colour + rate])
                 delta_sum += buy[slot] - sell[slot]
                 n += 1
                 tail = max(tail, slot + 1)
@@ -47,6 +46,14 @@ class TempoProvider(Provider):
         buy[tail:] = sell[tail:] + (delta_sum / n if n else 0.0)
         sell[12:] = sell[12:] * self.export_factor + self.export_markup
         self.extend_buy(buy, sell, tail, base)
+
+        # the shaped tail within the Tempo rules, after the cross-fade so it holds: Sunday is always blue, Saturday and a weekday from April to October never red
+        for slot in range(tail, buy.size):
+            day, rate = _quarter(datetime.fromtimestamp(base + slot * 900, now.tzinfo), spans)
+            if day.weekday() == 6:
+                buy[slot] = blue[rate]
+            elif day.weekday() == 5 or 4 <= day.month <= 10:
+                buy[slot] = min(buy[slot], white[rate])
         return buy, sell
 
     async def _get(self, dynamic_price, path: str, params=None):
@@ -58,3 +65,10 @@ class TempoProvider(Provider):
                 return await resp.json()
         except (aiohttp.ClientError, asyncio.TimeoutError) as err:
             raise ProviderError(f"Tempo fetch failed: {err}") from err
+
+
+def _quarter(local: datetime, spans):
+    # the colour day of a quarter runs from 06:00 to 06:00, and the quarter is at its off-peak or peak rate
+    minute = local.hour * 60 + local.minute
+    offpeak = any(a <= minute < b if a < b else minute >= a or minute < b for a, b in spans)
+    return (local - timedelta(hours=6)).date(), "HC" if offpeak else "HP"
