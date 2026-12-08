@@ -290,12 +290,13 @@ export class ZmOverview extends LitElement {
       ${id ? html`<button class="edit" title=${t('ui.common.edit', 'Bewerken')} @click=${() => { this._manageSel = id; this._manage = true; }}><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"></path><path d="M13.5 6.5l4 4"></path></svg></button>` : nothing}`;
   }
 
+  // the net power next to the name, and under it the power of the device's own panels, for a device that has them
   private _devRow(d: DevRow) {
     return html`
       <div class="row ${d.dim ? 'dim' : ''}">
         <div class="lbl">
           <div class="nm"><div class="n">${this._haName(d.name, d.eid, d.id)}</div><div class="m"><i style="background:${d.dot}"></i>${d.phase ? html`<span class="ph">${d.phase}</span>` : nothing}${d.model}</div></div>
-          <div class="w" style="color:${d.wattColor}">${d.net > 0 ? '+' : ''}${d.net}<span class="u"> W</span></div>
+          <div class="w" style="color:${d.wattColor}">${d.net > 0 ? '+' : ''}${d.net}<span class="u"> W</span>${d.solar == null ? nothing : html`<div style="color:#f5a623">${Math.round(d.solar)}<span class="u"> W</span></div>`}</div>
           <div class="bat">${d.hasPack ? html`<i style="width:${d.socPct}%"></i><b>${Math.round(d.socPct)}%</b>` : nothing}</div>
           ${this.view === 'plan' ? html`<div class="dpop">${this._devTiles(d)}</div>` : nothing}
         </div>
