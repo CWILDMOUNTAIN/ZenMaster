@@ -270,7 +270,7 @@ var ja={},Xa={};var Ya=function(){function t(t,e,i){var n=this;this._sleepAfterS
       <div class="row ${t.dim?"dim":""}">
         <div class="lbl">
           <div class="nm"><div class="n">${this._haName(t.name,t.eid,t.id)}</div><div class="m"><i style="background:${t.dot}"></i>${t.phase?j`<span class="ph">${t.phase}</span>`:Z}${t.model}</div></div>
-          <div class="w" style="color:${t.wattColor}">${t.net>0?"+":""}${t.net}<span class="u"> W</span></div>
+          <div class="w" style="color:${t.wattColor}">${t.net>0?"+":""}${t.net}<span class="u"> W</span>${null==t.solar?Z:j`<div style="color:#f5a623">${Math.round(t.solar)}<span class="u"> W</span></div>`}</div>
           <div class="bat">${t.hasPack?j`<i style="width:${t.socPct}%"></i><b>${Math.round(t.socPct)}%</b>`:Z}</div>
           ${"plan"===this.view?j`<div class="dpop">${this._devTiles(t)}</div>`:Z}
         </div>
