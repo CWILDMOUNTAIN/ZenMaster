@@ -231,12 +231,24 @@
               "data": {
                 "temp_entity": "Temperatursensor",
                 "power_entity": "Leistungsmessung",
-                "setpoint_entity": "Sollwert"
+                "setpoint_entity": "Sollwert",
+                "boiler_control": "Ansteuerung",
+                "boiler_switch": "Schalter",
+                "sg_switch1": "SG-Ready-Kontakt 1",
+                "sg_switch2": "SG-Ready-Kontakt 2",
+                "sg_rest": "Ruhezustand",
+                "sg_legionella": "Zustand bei Legionellenschaltung"
               },
               "data_description": {
                 "temp_entity": "Der Sensor, der die Temperatur dieses Speichers misst.",
                 "power_entity": "Sensor mit der elektrischen Leistung oder dem Strom dieses Geräts. Ampere wird über die Phase in Watt umgerechnet.",
-                "setpoint_entity": "Number mit der gewünschten Temperatur in Grad."
+                "setpoint_entity": "Number mit der gewünschten Temperatur in Grad.",
+                "boiler_control": "Wie ZenMaster den Boiler ansteuert: mit einem Sollwert in Grad, mit einem Schalter, der ein- und ausschaltet, oder mit SG Ready (Smart Grid Ready: zwei Kontakte, die zusammen vier Zustände ergeben).",
+                "boiler_switch": "Schalter, der bei einer Füllung einschaltet und ausschaltet, wenn der Speicher die Temperatur erreicht hat.",
+                "sg_switch1": "Schalter für den ersten SG-Ready-Kontakt.",
+                "sg_switch2": "Schalter für den zweiten SG-Ready-Kontakt.",
+                "sg_rest": "Der Zustand außerhalb einer Füllung: Normal überlässt es dem eigenen Thermostat, Gesperrt hält die Wärmepumpe aus.",
+                "sg_legionella": "Der Zustand während einer Legionellenschaltung: Empfohlen bittet die Wärmepumpe zu laufen, Erzwungen erzwingt es."
               }
             }
           }
@@ -256,12 +268,24 @@
               "data": {
                 "temp_entity": "Temperatursensor",
                 "power_entity": "Leistungsmessung",
-                "setpoint_entity": "Sollwert"
+                "setpoint_entity": "Sollwert",
+                "boiler_control": "Ansteuerung",
+                "boiler_switch": "Schalter",
+                "sg_switch1": "SG-Ready-Kontakt 1",
+                "sg_switch2": "SG-Ready-Kontakt 2",
+                "sg_rest": "Ruhezustand",
+                "sg_legionella": "Zustand bei Legionellenschaltung"
               },
               "data_description": {
                 "temp_entity": "Der Sensor, der die Temperatur dieses Speichers misst.",
                 "power_entity": "Sensor mit der elektrischen Leistung oder dem Strom dieses Geräts. Ampere wird über die Phase in Watt umgerechnet.",
-                "setpoint_entity": "Number mit der gewünschten Temperatur in Grad."
+                "setpoint_entity": "Number mit der gewünschten Temperatur in Grad.",
+                "boiler_control": "Wie ZenMaster den Boiler ansteuert: mit einem Sollwert in Grad, mit einem Schalter, der ein- und ausschaltet, oder mit SG Ready (Smart Grid Ready: zwei Kontakte, die zusammen vier Zustände ergeben).",
+                "boiler_switch": "Schalter, der bei einer Füllung einschaltet und ausschaltet, wenn der Speicher die Temperatur erreicht hat.",
+                "sg_switch1": "Schalter für den ersten SG-Ready-Kontakt.",
+                "sg_switch2": "Schalter für den zweiten SG-Ready-Kontakt.",
+                "sg_rest": "Der Zustand außerhalb einer Füllung: Normal überlässt es dem eigenen Thermostat, Gesperrt hält die Wärmepumpe aus.",
+                "sg_legionella": "Der Zustand während einer Legionellenschaltung: Empfohlen bittet die Wärmepumpe zu laufen, Erzwungen erzwingt es."
               }
             }
           }
@@ -576,6 +600,30 @@
         "name": "Sollwert aus Entität",
         "description": "Ein Thermostat (climate), eine Zahl oder ein Sensor, der den Sollwert bestimmt. Leer: der Sollwert oben."
       },
+      "boiler_control": {
+        "name": "Ansteuerung",
+        "description": "Wie ZenMaster den Boiler ansteuert: mit einem Sollwert in Grad, mit einem Schalter, der ein- und ausschaltet, oder mit SG Ready (Smart Grid Ready: zwei Kontakte, die zusammen vier Zustände ergeben)."
+      },
+      "boiler_switch": {
+        "name": "Schalter",
+        "description": "Schalter, der bei einer Füllung einschaltet und ausschaltet, wenn der Speicher die Temperatur erreicht hat."
+      },
+      "sg_switch1": {
+        "name": "SG-Ready-Kontakt 1",
+        "description": "Schalter für den ersten SG-Ready-Kontakt."
+      },
+      "sg_switch2": {
+        "name": "SG-Ready-Kontakt 2",
+        "description": "Schalter für den zweiten SG-Ready-Kontakt."
+      },
+      "sg_rest": {
+        "name": "Ruhezustand",
+        "description": "Der Zustand außerhalb einer Füllung: Normal überlässt es dem eigenen Thermostat, Gesperrt hält die Wärmepumpe aus."
+      },
+      "sg_legionella": {
+        "name": "Zustand bei Legionellenschaltung",
+        "description": "Der Zustand während einer Legionellenschaltung: Empfohlen bittet die Wärmepumpe zu laufen, Erzwungen erzwingt es."
+      },
       "ambient_entity": {
         "name": "Umgebungssensor",
         "description": "Sensor im Raum, in dem der Speicher steht. Leer nutzt die eingestellte Umgebungstemperatur."
@@ -832,6 +880,19 @@
         "pause": "Pause/Fortsetzen",
         "remote": "Fernstart",
         "automation": "Automatisierung"
+      },
+      "boiler_control": {
+        "temperature": "Temperatur",
+        "sgready": "SG Ready",
+        "switch": "Schalter"
+      },
+      "sg_rest": {
+        "normal": "Normal",
+        "blocked": "Gesperrt"
+      },
+      "sg_legionella": {
+        "recommended": "Empfohlen",
+        "forced": "Erzwungen"
       },
       "mqtt_connection": {
         "internal": "Intern",

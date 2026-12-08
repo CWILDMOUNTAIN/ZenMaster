@@ -231,12 +231,24 @@
               "data": {
                 "temp_entity": "Temperatuursensor",
                 "power_entity": "Vermogensmeting",
-                "setpoint_entity": "Setpoint"
+                "setpoint_entity": "Setpoint",
+                "boiler_control": "Aansturing",
+                "boiler_switch": "Schakelaar",
+                "sg_switch1": "SG Ready-contact 1",
+                "sg_switch2": "SG Ready-contact 2",
+                "sg_rest": "Rusttoestand",
+                "sg_legionella": "Toestand bij legionellarun"
               },
               "data_description": {
                 "temp_entity": "De sensor die de temperatuur van deze buffer meet.",
                 "power_entity": "Sensor met het elektrische vermogen of de stroom van dit apparaat. Ampere wordt met de fase naar watt omgerekend.",
-                "setpoint_entity": "Number met de gewenste temperatuur in graden."
+                "setpoint_entity": "Number met de gewenste temperatuur in graden.",
+                "boiler_control": "Hoe ZenMaster de boiler aanstuurt: met een setpoint in graden, met een schakelaar die aan en uit gaat, of met SG Ready (Smart Grid Ready: twee contacten die samen vier toestanden geven).",
+                "boiler_switch": "Schakelaar die aan gaat bij een vulling en uit als de tank op temperatuur is.",
+                "sg_switch1": "Schakelaar voor het eerste SG Ready-contact.",
+                "sg_switch2": "Schakelaar voor het tweede SG Ready-contact.",
+                "sg_rest": "De toestand buiten een vulling: normaal laat de eigen thermostaat zijn gang gaan, geblokkeerd houdt de warmtepomp uit.",
+                "sg_legionella": "De toestand tijdens een legionellarun: aanbevolen vraagt de warmtepomp te draaien, geforceerd dwingt het af."
               }
             }
           }
@@ -256,12 +268,24 @@
               "data": {
                 "temp_entity": "Temperatuursensor",
                 "power_entity": "Vermogensmeting",
-                "setpoint_entity": "Setpoint"
+                "setpoint_entity": "Setpoint",
+                "boiler_control": "Aansturing",
+                "boiler_switch": "Schakelaar",
+                "sg_switch1": "SG Ready-contact 1",
+                "sg_switch2": "SG Ready-contact 2",
+                "sg_rest": "Rusttoestand",
+                "sg_legionella": "Toestand bij legionellarun"
               },
               "data_description": {
                 "temp_entity": "De sensor die de temperatuur van deze buffer meet.",
                 "power_entity": "Sensor met het elektrische vermogen of de stroom van dit apparaat. Ampere wordt met de fase naar watt omgerekend.",
-                "setpoint_entity": "Number met de gewenste temperatuur in graden."
+                "setpoint_entity": "Number met de gewenste temperatuur in graden.",
+                "boiler_control": "Hoe ZenMaster de boiler aanstuurt: met een setpoint in graden, met een schakelaar die aan en uit gaat, of met SG Ready (Smart Grid Ready: twee contacten die samen vier toestanden geven).",
+                "boiler_switch": "Schakelaar die aan gaat bij een vulling en uit als de tank op temperatuur is.",
+                "sg_switch1": "Schakelaar voor het eerste SG Ready-contact.",
+                "sg_switch2": "Schakelaar voor het tweede SG Ready-contact.",
+                "sg_rest": "De toestand buiten een vulling: normaal laat de eigen thermostaat zijn gang gaan, geblokkeerd houdt de warmtepomp uit.",
+                "sg_legionella": "De toestand tijdens een legionellarun: aanbevolen vraagt de warmtepomp te draaien, geforceerd dwingt het af."
               }
             }
           }
@@ -576,6 +600,30 @@
         "name": "Setpoint uit entiteit",
         "description": "Een thermostaat (climate), number of sensor die het setpoint bepaalt. Leeg: het setpoint hierboven."
       },
+      "boiler_control": {
+        "name": "Aansturing",
+        "description": "Hoe ZenMaster de boiler aanstuurt: met een setpoint in graden, met een schakelaar die aan en uit gaat, of met SG Ready (Smart Grid Ready: twee contacten die samen vier toestanden geven)."
+      },
+      "boiler_switch": {
+        "name": "Schakelaar",
+        "description": "Schakelaar die aan gaat bij een vulling en uit als de tank op temperatuur is."
+      },
+      "sg_switch1": {
+        "name": "SG Ready-contact 1",
+        "description": "Schakelaar voor het eerste SG Ready-contact."
+      },
+      "sg_switch2": {
+        "name": "SG Ready-contact 2",
+        "description": "Schakelaar voor het tweede SG Ready-contact."
+      },
+      "sg_rest": {
+        "name": "Rusttoestand",
+        "description": "De toestand buiten een vulling: normaal laat de eigen thermostaat zijn gang gaan, geblokkeerd houdt de warmtepomp uit."
+      },
+      "sg_legionella": {
+        "name": "Toestand bij legionellarun",
+        "description": "De toestand tijdens een legionellarun: aanbevolen vraagt de warmtepomp te draaien, geforceerd dwingt het af."
+      },
       "ambient_entity": {
         "name": "Omgevingssensor",
         "description": "Sensor in de ruimte waar de tank staat. Leeg gebruikt de ingevulde omgevingstemperatuur."
@@ -832,6 +880,19 @@
         "pause": "Pauze/hervat",
         "remote": "Starten op afstand",
         "automation": "Automation"
+      },
+      "boiler_control": {
+        "temperature": "Temperatuur",
+        "sgready": "SG Ready",
+        "switch": "Schakelaar"
+      },
+      "sg_rest": {
+        "normal": "Normaal",
+        "blocked": "Geblokkeerd"
+      },
+      "sg_legionella": {
+        "recommended": "Aanbevolen",
+        "forced": "Geforceerd"
       },
       "mqtt_connection": {
         "internal": "Intern",
