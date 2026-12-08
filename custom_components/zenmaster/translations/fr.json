@@ -744,17 +744,41 @@
         "name": "Mot de passe",
         "description": "Mot de passe de l'app Zendure ; enregistré dans Home Assistant"
       },
-      "account_env": {
-        "name": "Canal firmware",
-        "description": "Production ou le canal de test avec les bêtas"
-      },
       "broker_host": {
         "name": "Broker",
-        "description": "Où les appareils rapportent : Home Assistant lui-même, ou le broker sous Expert"
+        "description": "Où les appareils rapportent : Home Assistant lui-même, sur sa propre adresse LAN"
       },
       "apptoken": {
         "name": "Jeton Home Assistant",
         "description": "Depuis l'application Zendure : Paramètres, Développeur."
+      },
+      "mqtt_connection": {
+        "name": "Broker",
+        "description": "Interne : Home Assistant est lui-même le broker. Externe : un autre broker, comme le module complémentaire EMQX"
+      },
+      "status": {
+        "name": "État",
+        "description": "Si la connexion fonctionne, ou pourquoi pas"
+      },
+      "mqtt_host": {
+        "name": "Adresse du broker",
+        "description": "Nom d'hôte ou adresse IP du broker externe"
+      },
+      "mqtt_port": {
+        "name": "Port du broker",
+        "description": "Port du broker externe, généralement 1883"
+      },
+      "mqtt_user": {
+        "name": "Utilisateur du broker",
+        "description": "Nom d'utilisateur sur le broker externe"
+      },
+      "mqtt_psw": {
+        "name": "Mot de passe du broker",
+        "description": "Mot de passe sur le broker externe ; stocké dans Home Assistant"
+      },
+      "mqtt_log": {
+        "name": "Journal MQTT",
+        "description": "Écrit chaque message MQTT brut, secrets masqués, dans zenmaster_mqtt.jsonl du dossier de configuration de Home Assistant (20 Mo par fichier, 3 anciens fichiers conservés)"
       }
     },
     "section": {
@@ -809,9 +833,18 @@
         "remote": "Démarrage à distance",
         "automation": "Automatisation"
       },
-      "account_env": {
-        "app": "Production",
-        "pre": "Test (bêta)"
+      "mqtt_connection": {
+        "internal": "Interne",
+        "external": "Externe"
+      },
+      "status": {
+        "connecting": "Connexion en cours",
+        "listening": "En écoute",
+        "port_taken": "Port occupé, basculé vers le broker présent",
+        "connected": "Connecté",
+        "refused": "Connexion refusée",
+        "disconnected": "Déconnecté",
+        "unreachable": "Injoignable"
       }
     },
     "ui": {

@@ -14,6 +14,7 @@ from custom_components.zenmaster.zendure.device import ConnectionType
 from custom_components.zenmaster.zendure.driver import ZendureDriver
 from custom_components.zenmaster.zendure.firmware import esp_version
 from custom_components.zenmaster.zendure.local_api import answer, firmware_file, hems_id, local
+from custom_components.zenmaster.zendure.local_api import connect as local_connect
 from test_broker import connect, published, read, start
 from test_broker import make_driver as broker_driver
 
@@ -77,15 +78,15 @@ def test_driver_with_the_extras_is_the_zendure_driver_for_the_panel() -> None:
     config, schema = {}, {}
     Config().serialize_poly(driver, config, schema)
     assert config["zendure"]["kind"] == "ZendureDriver"
-    assert [f["id"] for f in schema["zendure"]][-3:] == ["account", "account_psw", "account_env"]
+    assert [f["id"] for f in schema["zendure"]][-4:] == ["account", "account_psw", "firmware_checked", "firmware_catalog"]
 
     # a plain driver does not show the account, and the class list is left alone
     hass = fake_hass()
     plain = ZendureDriver(hass, "entry", [], Distribution(hass, "entry"))
     config, schema = {}, {}
     Config().serialize_poly(plain, config, schema)
-    assert not {"account", "account_psw", "account_env"} & {f["id"] for f in schema["zendure"]}
-    assert ZendureDriver.CONFIG is plain.CONFIG and len(driver.CONFIG) == len(ZendureDriver.CONFIG) + 3
+    assert not {"account", "account_psw"} & {f["id"] for f in schema["zendure"]}
+    assert ZendureDriver.CONFIG is plain.CONFIG and len(driver.CONFIG) == len(ZendureDriver.CONFIG) + 4
 
 
 def test_account_is_saved_from_the_panel_and_loaded_at_setup() -> None:
@@ -94,15 +95,51 @@ def test_account_is_saved_from_the_panel_and_loaded_at_setup() -> None:
     # the panel save: the section onto the driver, then the driver into the Store payload
     config = Config()
     driver = make_driver()
-    assert config.deserialize_poly([driver], "zendure", {"account": "me@example.com", "account_psw": "pw", "account_env": "pre"}) is driver
-    assert (driver.account, driver.account_psw, driver.account_env) == ("me@example.com", "pw", "pre")
+    assert config.deserialize_poly([driver], "zendure", {"account": "me@example.com", "account_psw": "pw"}) is driver
+    assert (driver.account, driver.account_psw) == ("me@example.com", "pw")
     config.serialize(driver, "zendure", config.payload)
-    assert {k: config.payload["zendure"][k] for k in ("account", "account_psw", "account_env")} == {"account": "me@example.com", "account_psw": "pw", "account_env": "pre"}
+    assert {k: config.payload["zendure"][k] for k in ("account", "account_psw")} == {"account": "me@example.com", "account_psw": "pw"}
 
     # the setup load of the coordinator: a new driver with the extras gets the stored account
     back = make_driver()
     config.deserialize(back, back.CONFIG)
-    assert (back.account, back.account_psw, back.account_env) == ("me@example.com", "pw", "pre")
+    assert (back.account, back.account_psw) == ("me@example.com", "pw")
+
+
+
+def account_driver(secret) -> tuple[ZendureDriver, list, list]:
+    # a driver with an account whose token call answers secret (an exception is raised); the asks and the saves recorded, the firmware check left out
+    driver, asked, saved = make_driver(), [], []
+    driver.account, driver.account_psw = "me@example.com", "pw"
+    driver.hass.async_create_task = lambda coro: coro.close()
+
+    async def ha_secret():
+        asked.append(1)
+        if isinstance(secret, Exception):
+            raise secret
+        return secret
+
+    async def on_save(d):
+        saved.append(d.apptoken)
+
+    driver.catalog.ha_secret, driver.on_save = ha_secret, on_save
+    return driver, asked, saved
+
+
+async def test_the_token_is_fetched_once_with_the_account_and_stored() -> None:
+    driver, asked, saved = account_driver("dG9rZW4=")
+    await local_connect(driver)
+    assert driver.apptoken == "dG9rZW4=" and saved == ["dG9rZW4="]
+    # a stored token: no login on the next connect
+    await local_connect(driver)
+    assert asked == [1] and saved == ["dG9rZW4="]
+
+
+async def test_no_token_from_the_account_warns_and_carries_on(caplog) -> None:
+    for secret in (ValueError("login refused"), {"no": "string"}):
+        driver, asked, saved = account_driver(secret)
+        await local_connect(driver)
+        assert asked == [1] and saved == [] and driver.apptoken == "" and "Zendure token from the account" in caplog.text
 
 
 def test_api_answers_only_known_devices() -> None:

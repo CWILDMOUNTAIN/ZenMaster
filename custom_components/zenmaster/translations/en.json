@@ -744,17 +744,41 @@
         "name": "Password",
         "description": "Password of the Zendure app; stored in Home Assistant"
       },
-      "account_env": {
-        "name": "Firmware channel",
-        "description": "Production or the test channel with the betas"
-      },
       "broker_host": {
         "name": "Broker",
-        "description": "Where the devices report: Home Assistant itself, or the broker under Expert"
+        "description": "Where the devices report: Home Assistant itself, on its own LAN address"
       },
       "apptoken": {
         "name": "Home Assistant token",
         "description": "From the Zendure app: Settings, Developer."
+      },
+      "mqtt_connection": {
+        "name": "Broker",
+        "description": "Internal: Home Assistant is the broker itself. External: another broker, such as the EMQX add-on"
+      },
+      "status": {
+        "name": "Status",
+        "description": "Whether the connection works, or why not"
+      },
+      "mqtt_host": {
+        "name": "Broker address",
+        "description": "Host name or IP address of the external broker"
+      },
+      "mqtt_port": {
+        "name": "Broker port",
+        "description": "Port of the external broker, usually 1883"
+      },
+      "mqtt_user": {
+        "name": "Broker user",
+        "description": "User name on the external broker"
+      },
+      "mqtt_psw": {
+        "name": "Broker password",
+        "description": "Password on the external broker; stored in Home Assistant"
+      },
+      "mqtt_log": {
+        "name": "MQTT log",
+        "description": "Writes every raw MQTT message, secrets masked, to zenmaster_mqtt.jsonl in the Home Assistant config folder (20 MB per file, 3 old files kept)"
       }
     },
     "section": {
@@ -809,9 +833,18 @@
         "remote": "Remote start",
         "automation": "Automation"
       },
-      "account_env": {
-        "app": "Production",
-        "pre": "Test (beta)"
+      "mqtt_connection": {
+        "internal": "Internal",
+        "external": "External"
+      },
+      "status": {
+        "connecting": "Connecting",
+        "listening": "Listening",
+        "port_taken": "Port taken, switched to the broker there",
+        "connected": "Connected",
+        "refused": "Login refused",
+        "disconnected": "Disconnected",
+        "unreachable": "Unreachable"
       }
     },
     "ui": {

@@ -744,17 +744,41 @@
         "name": "Hasło",
         "description": "Hasło aplikacji Zendure; zapisane w Home Assistant"
       },
-      "account_env": {
-        "name": "Kanał firmware",
-        "description": "Produkcja lub kanał testowy z wersjami beta"
-      },
       "broker_host": {
         "name": "Broker",
-        "description": "Dokąd raportują urządzenia: sam Home Assistant lub broker w sekcji Ekspert"
+        "description": "Dokąd raportują urządzenia: sam Home Assistant, na własnym adresie LAN"
       },
       "apptoken": {
         "name": "Token Home Assistant",
         "description": "Z aplikacji Zendure: Ustawienia, Programista."
+      },
+      "mqtt_connection": {
+        "name": "Broker",
+        "description": "Wewnętrzne: Home Assistant sam jest brokerem. Zewnętrzne: inny broker, np. dodatek EMQX"
+      },
+      "status": {
+        "name": "Stan",
+        "description": "Czy połączenie działa, a jeśli nie, to dlaczego"
+      },
+      "mqtt_host": {
+        "name": "Adres brokera",
+        "description": "Nazwa hosta lub adres IP zewnętrznego brokera"
+      },
+      "mqtt_port": {
+        "name": "Port brokera",
+        "description": "Port zewnętrznego brokera, zwykle 1883"
+      },
+      "mqtt_user": {
+        "name": "Użytkownik brokera",
+        "description": "Nazwa użytkownika na zewnętrznym brokerze"
+      },
+      "mqtt_psw": {
+        "name": "Hasło brokera",
+        "description": "Hasło na zewnętrznym brokerze; przechowywane w Home Assistant"
+      },
+      "mqtt_log": {
+        "name": "Dziennik MQTT",
+        "description": "Zapisuje każdą surową wiadomość MQTT, z zamaskowanymi sekretami, do zenmaster_mqtt.jsonl w folderze konfiguracji Home Assistant (20 MB na plik, zachowywane 3 stare pliki)"
       }
     },
     "section": {
@@ -809,9 +833,18 @@
         "remote": "Zdalny start",
         "automation": "Automatyzacja"
       },
-      "account_env": {
-        "app": "Produkcja",
-        "pre": "Test (beta)"
+      "mqtt_connection": {
+        "internal": "Wewnętrzne",
+        "external": "Zewnętrzne"
+      },
+      "status": {
+        "connecting": "Łączenie",
+        "listening": "Nasłuchuje",
+        "port_taken": "Port zajęty, przełączono na tamtejszy broker",
+        "connected": "Połączono",
+        "refused": "Logowanie odrzucone",
+        "disconnected": "Rozłączono",
+        "unreachable": "Nieosiągalny"
       }
     },
     "ui": {

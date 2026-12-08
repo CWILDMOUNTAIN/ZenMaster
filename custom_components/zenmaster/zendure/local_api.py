@@ -6,6 +6,7 @@ import json
 import logging
 import os
 import re
+import time
 import zlib
 from datetime import timedelta
 from functools import partial
@@ -28,6 +29,8 @@ _LOGGER = logging.getLogger(__name__)
 API_PATH = f"/api/{DOMAIN}/zendure"
 REAL_TIME_RATE = 2  # seconds between the reports of a zenSDK 2 device; zenSDK 3 never fetches the platform config
 NOT_HERE = (404, {"code": 404, "success": False, "msg": "not here"})
+CHECK_DAYS = 30  # the firmware list is fetched at most once in this many days
+OTA_TIMEOUT = 180  # seconds without a progress message before a pending update counts as failed
 
 
 def hems_id(sn: str) -> int:
@@ -120,16 +123,20 @@ def local(driver: ZendureDriver) -> None:
     driver._catalog_unsub = None
     driver.account = ""  # the Zendure app login, only for the firmware catalog
     driver.account_psw = ""
-    driver.account_env = "app"  # app = production, pre = the test environment with the betas
     driver.api_url = ""  # the API address a device gets at registration
     driver.firmware_dir = driver.hass.config.path(f"{DOMAIN}_firmware") if hasattr(getattr(driver.hass, "config", None), "path") else ""
     driver.ota = {}  # serial -> the pending firmware update, the list the device fetches from the API
+    driver.ota_watch = {}  # serial -> the timer that ends a pending update without progress messages
+    driver.ota_wait = {}  # serial -> the future the install waits on until its update ends
+    driver.firmware_checked = 0.0  # hidden: when the firmware list was last fetched, kept over a restart
+    driver.firmware_catalog = {}  # hidden: the fetched firmware list, shown after a restart without a login
     # the account settings at the end of the driver's own list; the class list stays as it is
     driver.CONFIG = [
         *driver.CONFIG,
         ConfigField("account", {"text": {}}, cast=str, required=False, section_key="account"),
         ConfigField("account_psw", {"text": {"type": "password"}}, cast=str, required=False, section_key="account"),
-        ConfigField("account_env", {"select": {"options": ["app", "pre"]}}, cast=str, required=False, expert=True, section_key="account"),
+        ConfigField("firmware_checked", {"number": {}}, cast=float, required=False, hidden=True),
+        ConfigField("firmware_catalog", {"text": {}}, cast=dict, required=False, hidden=True),
     ]
     driver.on_connect, driver.on_unload, driver.on_message, driver.on_register = connect, unload, device_message, register_reply
 
@@ -146,31 +153,63 @@ async def connect(driver: ZendureDriver) -> None:
         data[f"{DOMAIN}_zendure_api"] = True
         driver.hass.http.register_view(ZendureApiView(driver.hass))
 
-    # the firmware catalog of the account: once now, then weekly
+    # no token yet: fetched once with the account and stored; the driver's token route runs on it right after this
+    if not driver.apptoken and driver.account and driver.account_psw:
+        try:
+            token = await driver.catalog.ha_secret()
+        except Exception as err:
+            _LOGGER.warning("Zendure token from the account: %s", err)
+        else:
+            # the answer's data is taken as the token when it is a string
+            if not isinstance(token, str) or not token:
+                _LOGGER.warning("Zendure token from the account: no token in the answer")
+            else:
+                driver.apptoken = token
+                if driver.on_save is not None:
+                    await driver.on_save(driver)
+
+    # the stored firmware list shows at once; the account is asked now and daily after, only when a check is due
+    driver.catalog.entries = driver.firmware_catalog
+    driver.hass.async_create_task(_firmware_check(driver))
     if driver.account and driver.account_psw:
-        driver.hass.async_create_task(_firmware_check(driver))
-        driver._catalog_unsub = async_track_time_interval(driver.hass, lambda _now: driver.hass.async_create_task(_firmware_check(driver)), timedelta(days=7))
+        driver._catalog_unsub = async_track_time_interval(driver.hass, lambda _now: driver.hass.async_create_task(_firmware_check(driver)), timedelta(days=1))
 
 
 def unload(driver: ZendureDriver) -> None:
     if driver._catalog_unsub is not None:
         driver._catalog_unsub()
         driver._catalog_unsub = None
+    # no pending update is watched after the unload
+    for timer in driver.ota_watch.values():
+        timer.cancel()
+    driver.ota_watch.clear()
+    # no install waits on an update after the unload
+    for wait in driver.ota_wait.values():
+        wait.cancel()
+    driver.ota_wait.clear()
 
 
 def device_message(driver: ZendureDriver, d: Any, client: Any, prodkey: str, deviceid: str, topic: str, payload: dict) -> None:
     # the device the shared handling found gets the local extras
     match topic:
         case "firmware/report":
-            _firmware_show(driver, d)
+            # the device runs the version on offer: its pending update is done
+            if (entry := driver.catalog.entries.get(d.sn)) is not None and (v := versions(entry, d.esp_version))[0] is not None and v[0] == v[1]:
+                _firmware_end(driver, d)
+            else:
+                _firmware_show(driver, d)
 
         case "firmware/download/progress" | "firmware/upgrade/progress":
-            # the download and then the install, each 0 to 100; a failure or the end clears the pending update
-            busy = bool(payload.get("success", True)) and not payload.get("complete")
-            if not busy:
+            # complete 1 ends the update well, complete 2 or a refusal as failed; anything else is progress
+            failed = payload.get("complete") == 2 or not payload.get("success", True)
+            if failed or payload.get("complete"):
                 _LOGGER.info("Zendure firmware %s on %s: %s", topic, d.name, {k: payload.get(k) for k in ("module", "success", "complete", "errorReason")})
-                driver.ota.pop(d.sn, None)
-            _firmware_show(driver, d, payload.get("progress") if busy else None, busy)
+                _firmware_end(driver, d, (payload.get("errorReason") or topic) if failed else None)
+            else:
+                # the download fills the bar to 90, the install the last 10; every message starts the wait again
+                base, share = (0, 0.9) if topic == "firmware/download/progress" else (90, 0.1)
+                _firmware_watch(driver, d)
+                _firmware_show(driver, d, round(base + p * share) if (p := payload.get("progress")) is not None else None, True)
 
         case "time-sync":
             # a device asks the time at every connect and after each restart: the log upload to the cloud goes off again
@@ -178,22 +217,52 @@ def device_message(driver: ZendureDriver, d: Any, client: Any, prodkey: str, dev
 
 
 async def _firmware_check(driver: ZendureDriver) -> None:
-    try:
-        await driver.catalog.refresh()
-    except Exception as err:
-        _LOGGER.warning("Zendure firmware catalog: %s", err)
-        return
+    # due: an account, and the last check more than CHECK_DAYS ago or never; a failed check keeps the time
+    if driver.account and driver.account_psw and time.time() - driver.firmware_checked > CHECK_DAYS * 86400:
+        try:
+            await driver.catalog.refresh()
+        except Exception as err:
+            _LOGGER.warning("Zendure firmware catalog: %s", err)
+        else:
+            driver.firmware_checked, driver.firmware_catalog = time.time(), driver.catalog.entries
+            if driver.on_save is not None:
+                await driver.on_save(driver)
+    # every device the list names shows its update
     for d in driver.devices.values():
         _firmware_show(driver, d)
 
 
 def _firmware_show(driver: ZendureDriver, d: Any, progress: int | None = None, busy: bool = False) -> None:
-    # a device the account lists gets an update entity: zenSDK running versus zenSDK on offer
+    # a device the account lists gets an update entity: zenSDK running versus zenSDK on offer, busy while its update is pending
     if not hasattr(d, "mqtt_publish") or (entry := driver.catalog.entries.get(d.sn)) is None:
         return
     if (entity := d.entities.get("firmware")) is None:
         entity = HaUpdate(d, "firmware", partial(_firmware_install, driver))
-    entity.show(*versions(entry, d.esp_version), progress, busy)
+    entity.show(*versions(entry, d.esp_version), progress, busy or d.sn in driver.ota)
+
+
+def _firmware_watch(driver: ZendureDriver, d: Any) -> None:
+    # OTA_TIMEOUT without a progress message ends the pending update as failed
+    if (timer := driver.ota_watch.pop(d.sn, None)) is not None:
+        timer.cancel()
+    if hasattr(driver.hass.loop, "call_later"):
+        driver.ota_watch[d.sn] = driver.hass.loop.call_later(OTA_TIMEOUT, _firmware_end, driver, d, f"no progress message in {OTA_TIMEOUT} s")
+
+
+def _firmware_end(driver: ZendureDriver, d: Any, failed: str | None = None) -> None:
+    # the pending update and its watch end; a failure goes to the log as a warning
+    if (timer := driver.ota_watch.pop(d.sn, None)) is not None:
+        timer.cancel()
+    driver.ota.pop(d.sn, None)
+    if failed:
+        _LOGGER.warning("Zendure firmware update of %s failed: %s", d.name, failed)
+    # the waiting install ends: done, or failed with the reason
+    if (wait := driver.ota_wait.pop(d.sn, None)) is not None and not wait.done():
+        if failed:
+            wait.set_exception(HomeAssistantError(f"{d.name}: firmware update failed: {failed}"))
+        else:
+            wait.set_result(None)
+    _firmware_show(driver, d)
 
 
 async def _firmware_install(driver: ZendureDriver, entity: HaUpdate) -> None:
@@ -204,7 +273,13 @@ async def _firmware_install(driver: ZendureDriver, entity: HaUpdate) -> None:
     await driver.catalog.fetch(entry)
     driver.ota[d.sn] = manifest(entry, driver.api_url)
     d.mqtt_publish("firmware/download", {})
-    _firmware_show(driver, d, None, True)
+    _firmware_watch(driver, d)
+    _firmware_show(driver, d)
+    # the install returns when the update ends; a wait left over for this device ends first
+    if (wait := driver.ota_wait.pop(d.sn, None)) is not None:
+        wait.cancel()
+    driver.ota_wait[d.sn] = wait = driver.hass.loop.create_future()
+    await wait
 
 
 def register_reply(driver: ZendureDriver, client: Any, msg_topic: str) -> None:
