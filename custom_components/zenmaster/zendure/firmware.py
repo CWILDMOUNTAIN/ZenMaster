@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
-BASES = {"app": "https://app.zendure.tech/eu", "pre": "http://pre.zendure.tech/eu"}  # production, and the test environment with the betas
+BASES = {"app": "https://app.zendure.tech/eu", "pre": "http://pre.zendure.tech/eu", "global": "https://app.zendure.tech/v2"}  # EU production, the EU test environment with the betas, and Global production
 APP_ID = "121c83f761305d6cf7e"
 USER_AGENT = "Zendure/4.3.1 (iPhone; iOS 14.4.2; Scale/3.00)"
 
@@ -62,7 +62,7 @@ class FirmwareCatalog:
         return data
 
     async def _login(self) -> tuple[str, str, list]:
-        # the server, the token and the account's devices: production first; the test environment when production refuses the login or lists no devices; neither: the last error
+        # the server, the token and the account's devices: EU production first; then the EU test environment, then Global, each when the one before refuses the login or lists no devices; none: the last error
         login = {"account": self.driver.account, "password": self.driver.account_psw, "appId": APP_ID, "appType": "iOS", "grantType": "password", "tenantId": ""}
         error = None
         for base in BASES.values():

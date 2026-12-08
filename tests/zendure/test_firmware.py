@@ -159,6 +159,17 @@ async def test_production_wins_when_it_lists_devices() -> None:
     assert list(driver.catalog.entries) == ["HED4NENBN470562"] and not any(base == BASES["pre"] for base, _ in calls)
 
 
+async def test_a_global_account_logs_in_on_the_third_server() -> None:
+    # the EU servers refuse a Global account, which then logs in on Global; an EU account stays on EU production
+    driver = make_driver()
+    calls, driver.catalog._post = account({BASES["app"]: None, BASES["pre"]: None, BASES["global"]: [{"id": 7, "snNumber": "HED4NENBN470562"}]})
+    await driver.catalog.refresh()
+    assert driver.catalog.entries["HED4NENBN470562"]["server"] == BASES["global"] and [base for base, path in calls if path == "/auth/app/token"] == list(BASES.values())
+    calls, driver.catalog._post = account({BASES["app"]: [{"id": 7, "snNumber": "HED4NENBN470562"}], BASES["pre"]: None, BASES["global"]: None})
+    await driver.catalog.refresh()
+    assert {base for base, _ in calls} == {BASES["app"]}
+
+
 async def restart(checked: float, works: bool = True) -> tuple:
     # a restart with a stored list checked at the given time; the check runs, the asks and saves recorded
     driver, asked, saved, tasks = make_driver(), [], [], []
