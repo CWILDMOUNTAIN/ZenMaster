@@ -122,6 +122,8 @@ The level is the mean of the positive EpexPredictor indicative prices for that d
 
 Finally the first 8 tail quarters are cross-faded from the last real price: quarter `i` (0 to 7) gets weight `(i + 1) / 9` on the tail value and the rest on the last real price. The buy tail gets its own fitted shape in the same way.
 
+For EDF Tempo the shaped buy tail is then held to the Tempo rules, per quarter of the colour day (06:00 to 06:00) at its off-peak or peak rate. A Sunday is always blue, so its quarters get the blue rate. A Saturday, and a weekday from April to October, is never red, so its quarters are capped at the white rate; a weekday from November to March keeps the tail as it is. French public holidays are not taken into account.
+
 See [The planner](https://github.com/FireSon/ZenMaster/wiki/The-Planner) for how these prices drive the plan and [Battery model](https://github.com/FireSon/ZenMaster/wiki/Battery-Model) for how the battery uses them.
 
 **In the code:** `custom_components/zenmaster/solver/dynamicprice.py`, `custom_components/zenmaster/solver/dynamicprices/` (`energycharts.py`, `nordpool.py`, `frank.py`, `tibber.py`, `zonneplan.py`, `nomos.py`, `octopus.py`, `tempo.py`, `nextenergy.py`, `tariffs.json`)

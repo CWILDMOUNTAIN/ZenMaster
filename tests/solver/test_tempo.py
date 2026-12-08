@@ -100,6 +100,32 @@ def test_the_off_peak_hours_of_the_card_win(monkeypatch):
     assert buy[72] == pytest.approx(0.1356) and buy[76] == pytest.approx(0.1654)  # 06:00 is off-peak, 07:00 peak
 
 
+def _tail_days(provider, buy, now):
+    # per tail slot its Tempo day (local time shifted back 06:00) and its rate; off-peak 22:00 to 06:00 is 16:00 and later shifted
+    base = int(now.timestamp()) - 12 * 900
+    days = {s: now + timedelta(minutes=15 * (s - 12), hours=-6) for s in range((provider.known_until - base) // 900, buy.size)}
+    return {s: (d, "HC" if d.hour >= 16 else "HP") for s, d in days.items()}
+
+
+def test_a_tail_sunday_is_blue_and_a_tail_saturday_never_above_white(monkeypatch):
+    provider, buy, _, _ = _fetch(monkeypatch, (1, 3, 0))
+    days = _tail_days(provider, buy, NOW)
+    assert len(sunday := [s for s, (d, _) in days.items() if d.weekday() == 6]) == 96
+    assert all(buy[s] == pytest.approx(TARIFFS["bleu" + days[s][1]]) for s in sunday)
+    assert len(saturday := [s for s, (d, _) in days.items() if d.weekday() == 5]) == 96
+    assert all(buy[s] <= TARIFFS["blanc" + days[s][1]] + 1e-9 for s in saturday)
+    assert buy[12] == pytest.approx(0.7295) and buy[71] == pytest.approx(0.1615)  # the published red day is untouched
+
+
+def test_a_tail_weekday_is_never_red_outside_november_to_march(monkeypatch):
+    july = NOW.replace(year=2026, month=7, day=6)  # a Monday, as NOW
+    provider, buy, _, _ = _fetch(monkeypatch, (1, 3, 0), now=july)
+    assert all(buy[s] <= TARIFFS["blanc" + rate] + 1e-9 for s, (d, rate) in _tail_days(provider, buy, july).items() if d.weekday() < 5)
+    january = NOW.replace(year=2026, month=1, day=5)  # a Monday, as NOW
+    provider, buy, _, _ = _fetch(monkeypatch, (1, 3, 0), now=january)
+    assert any(buy[s] > TARIFFS["blanc" + rate] for s, (d, rate) in _tail_days(provider, buy, january).items() if d.weekday() < 5)
+
+
 def test_a_missing_rate_is_refused(monkeypatch):
     with pytest.raises(ProviderError, match="malformed"):
         _fetch(monkeypatch, (1, 3, 2), tariffs={"bleuHC": 0.1356})
