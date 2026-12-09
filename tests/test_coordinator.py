@@ -8,7 +8,7 @@ import pytest
 from conftest import fake_hass
 import custom_components.zenmaster.coordinator as coordinator_module
 from custom_components.zenmaster.binary_sensor import HaBinarySensor
-from custom_components.zenmaster.const import Phase
+from custom_components.zenmaster.const import DistributionMode, Phase
 from custom_components.zenmaster.coordinator import Coordinator
 from custom_components.zenmaster.number import HaNumber
 from custom_components.zenmaster.select import HaSelect
@@ -63,6 +63,35 @@ def test_track_p1_net_total_wins_and_phases_map(monkeypatch) -> None:
     coord.hass.async_create_task = asyncio.run
     coord._p1_changed(0)
     assert (got["p1"], got["power"]) == (1200, [0.0, 500, -400, 300])
+
+
+def test_an_ignored_load_comes_off_the_demand_only(monkeypatch) -> None:
+    # a Quooker of 2 kW on a smart plug: the battery does not follow it, the meter, its phases and the phase guard keep the real reading
+    coord, _ = make_coordinator(monkeypatch, [power_entity("sensor.p1_power"), power_entity("sensor.p1_power_phase_1")])
+    coord._track_p1("device")
+    coord.distribution.ignore_entity_1 = "sensor.quooker_power"
+    values = {"sensor.p1_power": ("2300", "W"), "sensor.p1_power_phase_1": ("2300", "W"), "sensor.quooker_power": ("2.0", "kW")}
+    coord.hass.states = SimpleNamespace(get=lambda eid: SimpleNamespace(state=values[eid][0], attributes={"unit_of_measurement": values[eid][1]}))
+    got = {}
+
+    async def process(p1, power, now):
+        got["p1"], got["power"] = p1, power
+
+    coord.distribution._process_p1 = process
+    coord.hass.async_create_task = asyncio.run
+    coord._p1_changed(0)
+    assert coord.distribution.ignored == 2000.0
+    assert (got["p1"], got["power"][1]) == (2300, 2300), "the meter keeps the real reading"
+
+    # the demand the battery follows is the meter without the Quooker
+    d = coord.distribution
+    seen = []
+    d.update_telemetry, d.update_order, d.wear_date, d.order_date = lambda p1: 0, lambda: None, float("inf"), float("inf")
+    d.update_setpoint = lambda mode, setpoint, solar, now, elapsed: seen.append(setpoint) or 0
+    d.update_power = lambda charging, setpoint, elapsed: None
+    d.mode = DistributionMode.SMART_DISCHARGING
+    asyncio.run(type(d)._process_p1(d, 2300, [0.0, 2300, 0.0, 0.0], 1000.0))
+    assert seen == [300]
 
 
 def test_a_new_manual_power_or_mode_runs_the_distribution_at_once(monkeypatch) -> None:

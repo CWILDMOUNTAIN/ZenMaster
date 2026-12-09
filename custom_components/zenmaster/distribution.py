@@ -71,6 +71,7 @@ class Distribution(EntityDevice):
         ConfigField("phases", {"select": {"options": [{"value": "3", "label": "3"}, {"value": "1", "label": "1"}]}}, cast=int, required=False),
         ConfigField("max_output", {"number": {"min": 0, "step": 100, "unit_of_measurement": "W"}}, cast=int, required=False),
         ConfigField("p1_device", {"device": {}}, cast=str, required=False),
+        *(ConfigField(f"ignore_entity_{n}", {"entity": {"filter": [{"domain": "sensor", "device_class": "power"}]}}, cast=str, required=False) for n in (1, 2, 3)),
         *(ConfigField(k, {"entity": {}}, readonly=True) for k in ("mode", "manual_power", "setpoint_correction", "soc", "available_kwh", "capacity_kwh", "charge_power", "discharge_power", "charge_power_aggr", "discharge_power_aggr", "grid_import", "grid_export", "grid_l1", "grid_l2", "grid_l3", "optimize", "savings_today", "cost_today", "cost_expected")),
     ]
 
@@ -78,6 +79,8 @@ class Distribution(EntityDevice):
         dr.async_get(hass).async_get_or_create(config_entry_id=entry_id, config_subentry_id=subentry_id, identifiers={(DOMAIN, PANEL_TITLE)}, name="Distribution")  # display name only; ids stay on PANEL_TITLE
         EntityDevice.__init__(self, hass, PANEL_TITLE, DOMAIN, subentry_id=subentry_id)  # ids on "zenmaster", not the split "zen_master"
         self.p1_device: str = ""
+        self.ignore_entity_1 = self.ignore_entity_2 = self.ignore_entity_3 = ""  # short loads the regulation leaves out, e.g. a Quooker on a smart plug
+        self.ignored = 0.0  # W those loads draw now, set by the coordinator on every P1 tick
         self.on_save: Callable | None = None  # set by the coordinator: persists the store
         self.on_capacity: Callable | None = None  # set by the coordinator: solves the plan again when a battery joins or leaves
         self.p1_entities: list[list[tuple[str, float]]] = [[], [], [], []]  # set by the coordinator: its p1_entities, indexed on Phase, as (entity_id, signed watt factor)
@@ -328,7 +331,7 @@ class Distribution(EntityDevice):
         self.p1_time = now
 
         # the demand is what the meter shows plus what the fleet delivers; the setpoint follows from mode, stabilizer and direction
-        self.setpoint = self.update_setpoint(self.mode, p1 + power_actual + int(self.setpoint_correction), self.solar, now, elapsed)
+        self.setpoint = self.update_setpoint(self.mode, p1 + power_actual + int(self.setpoint_correction) - int(self.ignored), self.solar, now, elapsed)
         self.setpoint_avg += (abs(self.setpoint) - self.setpoint_avg) * elapsed / 900  # ~15-min EMA of the demand
         self.update_power(self.setpoint < 0, self.setpoint, elapsed)
 
