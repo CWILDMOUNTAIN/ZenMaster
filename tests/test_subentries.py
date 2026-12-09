@@ -279,6 +279,22 @@ def test_the_unique_ids_move_to_the_device_identity(monkeypatch, caplog) -> None
     assert "sf800_b2_soc" in caplog.text and "SN2_soc" in caplog.text, "the refused one is logged with both ids, the rest still moved"
 
 
+def test_the_parent_link_follows_the_deviceinfo_of_this_ha(monkeypatch) -> None:
+    # an HA before 2026.8 links by identifier; a newer HA has DeviceInfo as a dataclass, read by its fields and not by the deprecated __optional_keys__
+    import dataclasses
+    import custom_components.zenmaster.entity as entity_module
+
+    assert entity_module.via_device(SimpleNamespace(), "SN1") == {"via_device": ("zenmaster", "SN1")}
+
+    @dataclasses.dataclass
+    class DeviceInfo:
+        via_device_id: str | None = None
+
+    monkeypatch.setattr(entity_module, "DeviceInfo", DeviceInfo)
+    monkeypatch.setattr(entity_module, "device_by_identifier", lambda hass, identifier: SimpleNamespace(id="parent"))
+    assert entity_module.via_device(SimpleNamespace(), "SN1") == {"via_device_id": "parent"}
+
+
 def test_the_migration_runs_once_from_2_1(monkeypatch) -> None:
     # a 2.1 entry is converted and goes to 2.2; a 2.2 entry and a newer one (a downgrade) are left alone
     import custom_components.zenmaster as integration
