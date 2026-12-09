@@ -97,3 +97,39 @@ def test_a_quarter_without_a_measurement_keeps_the_factor_of_the_previous_fit() 
     second = Forecast()._fit_poa({k: 3.0 for k in irr if k[1] != 48}, irr, first)
     assert first[0][48] == pytest.approx(2.0) and first[0][50] == 0.0
     assert second[0][48] == pytest.approx(2.0) and second[0][49] == pytest.approx(3.0)
+
+
+def test_a_failed_meteo_fetch_plans_on_the_last_forecast(monkeypatch) -> None:
+    # Open-Meteo answers once, then gives a 503: the next quarter plans on the payload that came in, not on a week without sun
+    payload = {"minutely_15": {"time": [(NOW + timedelta(minutes=15 * i)).strftime("%Y-%m-%dT%H:%M") for i in range(672)], "direct_normal_irradiance": [500.0] * 672,
+                               "diffuse_radiation": [100.0] * 672, "shortwave_radiation": [400.0] * 672, "temperature_2m": [10.0] * 672, "wind_speed_10m": [3.0] * 672}}
+    answers = [payload, None]
+
+    class _Resp:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+        def raise_for_status(self):
+            if answers[0] is None:
+                raise module.aiohttp.ClientError("503, message='Service Unavailable'")
+
+        async def json(self):
+            return answers.pop(0)
+
+    monkeypatch.setattr(module, "async_get_clientsession", lambda hass: SimpleNamespace(get=lambda *a, **k: _Resp()))
+    h = 8
+    f = Forecast()
+    f.hass, f._last_cal, f._poa = SimpleNamespace(), NOW.date(), {"sensor.pv": (np.full(96, 0.002), 0.001)}
+    f.solar, f.temp, f.wind, f.sun = (SimpleNamespace(data=np.zeros(7 * 96)) for _ in range(4))
+    f.solar_lp, f.meters = SimpleNamespace(upper=np.zeros(h), lower=np.zeros(h)), {}
+    lp = SimpleNamespace(horizon=h, globals={})
+    asyncio.run(f.entry_prerun(lp, NOW))
+    assert np.allclose(f.solar_lp.upper, 1.1)  # 0.002 * 500 + 0.001 * 100 kW
+
+    # the next quarter the bounds start at zero again and the fetch fails
+    f.solar_lp.upper[:] = 0.0
+    asyncio.run(f.entry_prerun(lp, NOW + timedelta(minutes=15)))
+    assert np.allclose(f.solar_lp.upper, 1.1)
