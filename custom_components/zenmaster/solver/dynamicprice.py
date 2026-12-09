@@ -78,8 +78,13 @@ class DynamicPrice(SolverEntry):
             {"value": "NomosProvider", "label": "NOMOS (DE)"},
             {"value": "OctopusProvider", "label": "Octopus Energy (DE)"},
             {"value": "TempoProvider", "label": "EDF Tempo (FR)"},
+            {"value": "FixedProvider", "label": "Vast tarief"},
         ]}}, cast=str),
         ConfigField("saldering", {"boolean": {}}, cast=bool),
+        ConfigField("fixed_price", {"number": {"step": 0.001, "unit_of_measurement": "EUR/kWh"}}, cast=_optional_float, required=False, visible_when={"provider": ["FixedProvider"]}),
+        ConfigField("fixed_offpeak_price", {"number": {"step": 0.001, "unit_of_measurement": "EUR/kWh"}}, cast=_optional_float, required=False, visible_when={"provider": ["FixedProvider"]}),
+        ConfigField("fixed_offpeak_hours", {"text": {}}, cast=str, required=False, visible_when={"provider": ["FixedProvider"]}),
+        ConfigField("fixed_feedin_price", {"number": {"step": 0.001, "unit_of_measurement": "EUR/kWh"}}, cast=_optional_float, required=False, visible_when={"provider": ["FixedProvider"]}),
         ConfigField("import_markup", {"number": {"step": 0.001, "unit_of_measurement": "EUR/kWh"}}, cast=_optional_float, required=False, visible_when={"provider": _SPOT_PROVIDERS}),
         ConfigField("fixed_cost_per_day", {"number": {"step": 0.01, "unit_of_measurement": "EUR/dag"}}, cast=_optional_float, required=False, visible_when={"provider": _SPOT_PROVIDERS}),
         ConfigField("country", {"text": {}}, cast=str, required=False, readonly=True, hidden=True),
@@ -113,6 +118,10 @@ class DynamicPrice(SolverEntry):
         self.token: dict = {}
         self.needcode = False  # a code is being waited for; the card shows the otp field while this is set
         self.saldering = False  # net metering: exported kWh settled at the import price -> sell = buy
+        self.fixed_price = None  # fixed contract: the normal price incl. tax and VAT, the off-peak price in "23:00-07:00[,...]", the feed-in price
+        self.fixed_offpeak_price = None
+        self.fixed_offpeak_hours = ""
+        self.fixed_feedin_price = None
         self.import_markup = None  # offset overrides for spot providers; None = use the tariffs.json default
         self.fixed_cost_per_day = None
         self.grid_fee = None  # card overrides; None = the supplier's value, then the country's
@@ -490,4 +499,4 @@ class ProviderError(Exception):
 
 
 # import the provider implementations so they register as Provider subclasses (used in entry_config)
-from .dynamicprices import energycharts, frank, tibber, zonneplan, nextenergy, nordpool, nomos, octopus, tempo  # noqa: E402,F401
+from .dynamicprices import energycharts, frank, tibber, zonneplan, nextenergy, nordpool, nomos, octopus, tempo, fixed  # noqa: E402,F401
