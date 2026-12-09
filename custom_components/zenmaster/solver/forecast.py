@@ -53,6 +53,7 @@ class Forecast(SolverEntry):
         self._planned = False  # the last run gave a plan; entry_apply holds the panels back on it
         self._held = False  # the panels are held back right now
         self._kwh: dict[int, float] = {}  # the house load counter at the first run of the last quarters, by slot
+        self._m15 = None  # the last Open-Meteo payload that came in; a failed fetch plans on it
 
     def entry_config(self, lp: LpSolver):
         # publish location on the shared blackboard so other entries (e.g. Heating.calibrate) can fetch weather
@@ -109,10 +110,13 @@ class Forecast(SolverEntry):
             session = async_get_clientsession(self.hass)  # HA's shared session, never closed here
             async with session.get(OPEN_METEO_URL,params=params, timeout=_HTTP_TIMEOUT) as resp:
                 resp.raise_for_status()
-                m15 = (await resp.json())["minutely_15"]
+                self._m15 = (await resp.json())["minutely_15"]
         except (aiohttp.ClientError, asyncio.TimeoutError, KeyError) as err:
-            _LOGGER.warning("prerun meteo fetch: %s", err)
-            return
+            # an outage at Open-Meteo keeps the last forecast, else the plan sees a week without sun
+            _LOGGER.warning("prerun meteo fetch: %s%s", err, ", planning on the last forecast" if self._m15 else "")
+            if self._m15 is None:
+                return
+        m15 = self._m15
 
         # offset = index of 'now' in the payload, so buffer slot s maps to payload index offset+s.
         start = datetime.fromisoformat(m15["time"][0]).replace(tzinfo=timezone.utc)
