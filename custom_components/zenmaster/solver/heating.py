@@ -305,7 +305,9 @@ class HeatingHeatPump(Heating):
     async def calibrate(self, lp: LpSolver, now: datetime) -> None:
         # every week the house as air and mass from the last year of heating days
         if (fit := await fit_house(lp.hass, self.power_entity, self.temp_entity, lp.globals.get("solar_entities", []), lp.globals.get("latitude", 0.0), lp.globals.get("longitude", 0.0), self.phase)) is not None:
-            self.ci, self.cm, self.him, self.ua, self.ua_wind, self.sun_gain, self.q_int = fit
+            ci, cm, him, self.ua, self.ua_wind, self.sun_gain, self.q_int = fit
+            if ci is not None:  # without an air store from the cooldowns the air, mass and coupling stay as they are
+                self.ci, self.cm, self.him = ci, cm, him
             self._rebuild_model()
             await self.save_params(lp.hass, {k: getattr(self, k) for k in ("ua", "ua_wind", "sun_gain", "q_int", "ci", "cm", "him")})
             if (request_solve := lp.globals.get("request_solve")) is not None:
@@ -390,7 +392,7 @@ async def fit_store(hass, elec_id: str, temp_id: str, ambient: float, days: int 
 
 async def fit_house(hass, power_id: str, temp_id: str, solar_ids: list, lat: float, lon: float, phase: Phase = Phase.all):
     # The house from its daily heat balances over the last year: loss with wind, sun and free heat, and air plus mass from the room changes.
-    # Returns (ci, cm, him, ua, ua_wind, sun_gain, q_int), or None with too few days.
+    # Returns (ci, cm, him, ua, ua_wind, sun_gain, q_int), or None with too few days; ci, cm and him are None when the cooldowns give no air store.
 
     # hourly means of the heat pump and the solar meters in kW and of the room; the standby of fans and control gives no heat
     now = datetime.now(timezone.utc)
@@ -437,7 +439,10 @@ async def fit_house(hass, power_id: str, temp_id: str, solar_ids: list, lat: flo
     # the first hour after the heat pump stops at night only the air cools, by ua / ci of the indoor-outdoor difference
     hour, on = timedelta(hours=1), lambda k: p.get(k, 0.0) > standby + 0.1
     drops = [(t[k] - t[k + hour]) / (t[k] - wx[k][0]) for k in t if k + hour in t and k in wx and wx[k][1] == 0.0 and t[k] - wx[k][0] > 5.0 and on(k - hour) and not on(k) and not on(k + hour)]
-    # a fit the physics cannot be is kept out: too few drops, an air store out of range, or wind, sun or free heat below zero
-    if len(drops) < 10 or not 0 < (ci := ua / np.median(drops)) < c or min(w, g, q) < 0:
+    # a loss the physics cannot be is kept out: no loss, or wind, sun or free heat below zero
+    if ua <= 0 or min(w, g, q) < 0:
         return None
+    # a house that heats through the night has too few drops, and an air store can come out of range: the loss stands without them
+    if len(drops) < 10 or not 0 < (ci := ua / np.median(drops)) < c:
+        return None, None, None, float(ua), float(w), float(g), float(q)
     return float(ci), c - ci, float(ci * (c - ci) / (c * _MASS_HOURS)), float(ua), float(w), float(g), float(q)

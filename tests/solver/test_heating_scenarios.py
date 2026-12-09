@@ -477,18 +477,18 @@ def test_a_completed_disinfection_restarts_the_interval() -> None:
     assert h.legionella_at > now.timestamp() - 86400.0, "the interval starts again from this run"
 
 
-def test_the_house_fit_finds_a_known_house_back(monkeypatch) -> None:
-    # 200 days of a known house on a setpoint between 19 and 20.5 C that changes per day, off for two hours every night, with sensor noise
+def _fit_of_a_known_house(monkeypatch, off: tuple, setpoints: tuple = (19.0, 19.5, 20.0, 20.5)):
+    # 200 days of a known house on a setpoint out of setpoints that changes per day, off in the hours of off every night, with sensor noise
     from custom_components.zenmaster.solver import heating as mod
     ci, cm, him, ua, w, g, qi = 8.0, 12.5, 2.4, 0.18, 0.009, 0.006, 0.4
     rng, hours = np.random.default_rng(1), 200 * 24
     te = 6.0 + 6.0 * np.sin(np.arange(hours) / 24 / 30) + 3.0 * np.sin(np.arange(hours) * 2 * np.pi / 24)
     sun, wind = np.clip(400 * np.sin((np.arange(hours) % 24 - 6) * np.pi / 12), 0, None) * rng.uniform(0, 1, 200).round(1).repeat(24), rng.uniform(0, 8, hours)
-    sp = np.repeat(rng.choice([19.0, 19.5, 20.0, 20.5], 200), 24)
-    # the house hour by hour: a heat pump that follows the loss and corrects the room, off between 2 and 4 h
+    sp = np.repeat(rng.choice(setpoints, 200), 24)
+    # the house hour by hour: a heat pump that follows the loss and corrects the room, off in the hours of off
     t, m, room, heat = 19.5, 19.5, [], []
     for k in range(hours):
-        q = 0.0 if k % 24 in (2, 3) else min(6.0, max(0.0, (ua + w * wind[k]) * (sp[k] - te[k]) - qi - g * sun[k] + 3.0 * (sp[k] - t)))
+        q = 0.0 if k % 24 in off else min(6.0, max(0.0, (ua + w * wind[k]) * (sp[k] - te[k]) - qi - g * sun[k] + 3.0 * (sp[k] - t)))
         room.append(t), heat.append(q)
         t, m = t + (him * (m - t) + (ua + w * wind[k]) * (te[k] - t) + q + g * sun[k] + qi) / ci, m + him * (t - m) / cm
     start = datetime(2025, 10, 1, tzinfo=timezone.utc).timestamp()
@@ -511,10 +511,35 @@ def test_the_house_fit_finds_a_known_house_back(monkeypatch) -> None:
     monkeypatch.setattr(mod, "get_instance", lambda hass: _Rec())
     monkeypatch.setattr(mod, "async_get_clientsession", lambda hass: SimpleNamespace(get=lambda *a, **k: _Get()))
     hass = SimpleNamespace(states=SimpleNamespace(get=lambda eid: SimpleNamespace(state="0", attributes={"unit_of_measurement": "W"})))
-    fit = asyncio.run(fit_house(hass, "power", "room", [], 52.0, 5.0))
+    return asyncio.run(fit_house(hass, "power", "room", [], 52.0, 5.0)), (ci, cm, him, ua, w, g, qi)
+
+
+def test_the_house_fit_finds_a_known_house_back(monkeypatch) -> None:
+    # off between 2 and 4 h every night
+    fit, (ci, cm, him, ua, w, g, qi) = _fit_of_a_known_house(monkeypatch, (2, 3))
     assert fit is not None
     assert (fit[3], fit[5], fit[6]) == pytest.approx((ua, g, qi), rel=0.15)  # loss, sun and free heat
     assert fit[4] == pytest.approx(w, rel=0.3)  # wind only comes from the cloudy days, so it is the loosest
     assert fit[0] + fit[1] == pytest.approx(ci + cm, rel=0.15)  # air plus mass
     assert fit[0] == pytest.approx(ci, rel=0.2)  # air from the first hour of the cooldowns, which also carries the free heat and the error of ua
+
+
+def test_the_house_fit_keeps_the_loss_without_a_night_stop(monkeypatch) -> None:
+    # a house on one setpoint that heats through the night gives no cooldown hours: the loss is fitted, the air, mass and coupling are not
+    fit, (_, _, _, ua, w, g, qi) = _fit_of_a_known_house(monkeypatch, (), (19.5,))
+    assert fit[:3] == (None, None, None)
+    assert (fit[3], fit[5], fit[6]) == pytest.approx((ua, g, qi), rel=0.15)
+    assert fit[4] == pytest.approx(w, rel=0.3)
+
+
+def test_the_calibration_keeps_air_and_mass_without_an_air_store(monkeypatch) -> None:
+    # a fit with only the loss: the loss, wind, sun and free heat are taken over and saved, the air, mass and coupling stay
+    from custom_components.zenmaster.solver import heating as mod
+    h, saved = HeatingHeatPump(), []
+    h._rebuild_model, h.save_params = lambda: None, lambda hass, params: asyncio.sleep(0, saved.append(params))
+    monkeypatch.setattr(mod, "fit_house", lambda *a: asyncio.sleep(0, (None, None, None, 0.3, 0.01, 0.005, 0.5)))
+    asyncio.run(h.calibrate(SimpleNamespace(hass=None, globals={}), datetime(2026, 1, 1, tzinfo=timezone.utc)))
+    assert (h.ci, h.cm, h.him) == (8.0, 12.5, 2.4)
+    assert (h.ua, h.ua_wind, h.sun_gain, h.q_int) == (0.3, 0.01, 0.005, 0.5)
+    assert saved == [{"ua": 0.3, "ua_wind": 0.01, "sun_gain": 0.005, "q_int": 0.5, "ci": 8.0, "cm": 12.5, "him": 2.4}]
 

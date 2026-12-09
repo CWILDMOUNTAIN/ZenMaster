@@ -119,6 +119,6 @@ At least 40 cloudy days are needed. On warm days the heat pump cannot deliver ne
 
 **Air share from cooldowns.** In the first hour after the heat pump stops at night, only the air cools noticeably, at `UA / Ci` of the indoor minus outdoor difference. ZenMaster collects these hours (irradiance 0, room more than 5 °C above outdoor, heat pump on the hour before, off this hour and the next) and sets `Ci = UA / median(drop)`. Then `Cm = C - Ci` and the coupling is chosen so the air hands its heat to the mass in about 2 hours: `Him = Ci * Cm / (C * 2)`.
 
-**Plausibility.** The fit is rejected, and the old parameters kept, when there are fewer than 10 cooldown hours, when `Ci` is not between 0 and `C`, or when the wind loss, sun gain or internal gain comes out negative. An accepted fit is saved and a new plan is solved at once.
+**Plausibility.** The fit is rejected, and the old parameters kept, when the heat loss is not above zero or when the wind loss, sun gain or internal gain comes out negative. With fewer than 10 cooldown hours, as in a house that heats through the night, or with a `Ci` that is not between 0 and `C`, the loss, wind, sun and internal gain are still taken over, and `Ci`, `Cm` and `Him` stay as they were. An accepted fit is saved and a new plan is solved at once.
 
 In the code: `custom_components/zenmaster/solver/heating.py`, `custom_components/zenmaster/coordinator.py`
