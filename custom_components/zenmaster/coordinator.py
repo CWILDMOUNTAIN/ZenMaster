@@ -608,4 +608,7 @@ class Coordinator:
         # one phase: the total is L1, also for a meter that reports no phases
         if self.distribution.phases == 1:
             power[Phase.l1] = p1
+        # the loads the regulation leaves out: their watts come off the demand only, the meter and the phase guard keep the real reading
+        d = self.distribution
+        d.ignored = sum(float(s.state) * watt_factor(s) for n in (1, 2, 3) if (eid := getattr(d, f"ignore_entity_{n}")) and (s := self.hass.states.get(eid)) and s.state not in ("unknown", "unavailable"))
         self.hass.async_create_task(self.distribution._process_p1(int(p1), power, now=time.time()))
