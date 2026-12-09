@@ -69,7 +69,7 @@ P1_PROFILES: dict[str, Any] = {
     "enphase_envoy": [("net_consumption", 1)],
     "sma": [("metering_power_absorbed", 1), ("metering_power_supplied", -1), ("feed", -1), ("draw", 1)],
 }
-PHASE_FRAGS = ((), ("phase_1", "phase1", "_l1", "phase_a"), ("phase_2", "phase2", "_l2", "phase_b"), ("phase_3", "phase3", "_l3", "phase_c"))  # indexed on Phase: the name fragments that put a P1 entity on that phase
+PHASE_FRAGS = ((), ("phase_1", "phase1", "_l1", "phase_a", "fase_1"), ("phase_2", "phase2", "_l2", "phase_b", "fase_2"), ("phase_3", "phase3", "_l3", "phase_c", "fase_3"))  # indexed on Phase: the name fragments that put a P1 entity on that phase, Dutch included
 # P1 entities in W or kW that are no reading of the grid: the capacity tariff, the meter's statistics and thresholds, a battery group
 NOT_METER = ("demand", "peak", "average", "min_power", "max_power", "threshold", "battery")
 # name fragments that give a P1 entity its direction: export (DSMR says returned) and import (DSMR says delivered)
