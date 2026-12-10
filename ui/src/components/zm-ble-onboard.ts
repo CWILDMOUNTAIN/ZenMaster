@@ -128,7 +128,7 @@ export class ZmBleOnboard extends LitElement {
                   <label>${t('ui.ble.wifi_psw', 'Wifi-wachtwoord')}</label>
                   <input class="zin" type="password" autocomplete="new-password" .value=${this._pwd} @input=${(e: Event) => (this._pwd = (e.target as HTMLInputElement).value)} />
                 </div>
-                <button class="btn" ?disabled=${this._busy || !this._ssid || !this._iotUrl} @click=${this._start}>${this._busy ? t('ui.ble.busy', 'Bezig…') : this._done ? t('ui.app.retry', 'Opnieuw') : t('ui.ble.connect', 'Verbinden')}</button>
+                <button class="btn" ?disabled=${this._busy || !this._ssid || !this._iotUrl} @click=${this._done ? this._close : this._start}>${this._busy ? t('ui.ble.busy', 'Bezig…') : this._done ? t('ui.common.close', 'Sluiten') : t('ui.ble.connect', 'Verbinden')}</button>
                 ${this._log.length ? html`<div class="log">${this._log.join('\n')}</div>` : nothing}
               `}
         </div>
