@@ -630,6 +630,112 @@
   },
   "config_panel": {
     "field": {
+      "fixed_price": {
+        "name": "Normalpreis",
+        "description": "Preis pro kWh inkl. Steuern und MwSt. außerhalb der Nebenzeiten."
+      },
+      "fixed_offpeak_price": {
+        "name": "Nebenzeitpreis",
+        "description": "Preis pro kWh in den Nebenzeiten. Leer: den ganzen Tag der Normalpreis."
+      },
+      "fixed_offpeak_hours": {
+        "name": "Nebenzeiten",
+        "description": "Zum Beispiel 23:00-07:00, mehrere durch Komma getrennt."
+      },
+      "fixed_feedin_price": {
+        "name": "Einspeisevergütung",
+        "description": "Preis pro kWh, den du für die Einspeisung bekommst. Leer: nichts."
+      },
+      "saldering": {
+        "name": "Saldierung",
+        "description": "Die Einspeisung wird zum Bezugspreis verrechnet."
+      },
+      "import_markup": {
+        "name": "Bezugsaufschlag",
+        "description": "Aufschlag des Lieferanten pro kWh auf den Spotpreis. Leer: der Standard des Lieferanten."
+      },
+      "fixed_cost_per_day": {
+        "name": "Fixkosten pro Tag",
+        "description": "Leer: der Standard des Lieferanten."
+      },
+      "grid_fee": {
+        "name": "Netzentgelt",
+        "description": "Netzkosten pro kWh. Leer: der Standard des Lieferanten oder des Landes."
+      },
+      "offpeak_hours": {
+        "name": "Nebenzeiten",
+        "description": "Die Zeiten für deine Adresse, zum Beispiel 22:00-06:00. Leer: der Standard des Landes."
+      },
+      "offpeak_hours_summer": {
+        "name": "Nebenzeiten Sommer",
+        "description": "April bis Oktober, wenn sie abweichen. Leer: dieselben wie oben."
+      },
+      "export_factor": {
+        "name": "Einspeisefaktor",
+        "description": "Anteil des Spotpreises, der für die Einspeisung gezahlt wird."
+      },
+      "export_markup": {
+        "name": "Einspeiseaufschlag",
+        "description": "Betrag pro kWh zum Einspeisepreis, negativ für Kosten."
+      },
+      "email": {
+        "name": "E-Mail",
+        "description": "Die E-Mail-Adresse deines Lieferantenkontos."
+      },
+      "password": {
+        "name": "Passwort",
+        "description": "Deines Lieferantenkontos; nur zum Anmelden verwendet, nicht gespeichert."
+      },
+      "access_token": {
+        "name": "Zugriffstoken",
+        "description": "Das API-Token aus deinem Tibber-Konto."
+      },
+      "client_id": {
+        "name": "Client-ID",
+        "description": "Aus deinem Nomos-API-Zugang."
+      },
+      "client_secret": {
+        "name": "Client-Secret",
+        "description": "Aus deinem Nomos-API-Zugang."
+      },
+      "otp": {
+        "name": "Code",
+        "description": "Der Code, den du per E-Mail bekommen hast."
+      },
+      "p1_device": {
+        "name": "P1-Zähler",
+        "description": "Das Gerät mit den Leistungssensoren deines P1-Zählers. Ohne es bleibt die Regelung aus."
+      },
+      "ip": {
+        "name": "IP-Adresse",
+        "description": "Des Geräts in deinem Netzwerk."
+      },
+      "port": {
+        "name": "Port",
+        "description": "Leer: der Standardport."
+      },
+      "sn": {
+        "name": "Seriennummer"
+      },
+      "product": {
+        "name": "Modell"
+      },
+      "kwh": {
+        "name": "Kapazität",
+        "description": "Nutzbare Kapazität des Akkus."
+      },
+      "pwr_max": {
+        "name": "Maximale Leistung",
+        "description": "Lade- und Entladeleistung."
+      },
+      "blemac": {
+        "name": "Bluetooth-Adresse",
+        "description": "Wird automatisch gefunden."
+      },
+      "off_grid_device": {
+        "name": "Off-Grid-Verbraucher",
+        "description": "Der Verbraucher an der Off-Grid-Steckdose dieses Geräts."
+      },
       "allow_control": {
         "name": "Steuerung erlauben",
         "description": "ZenMaster darf dieses Gerät steuern; aus, meldet das Gerät nur und bleibt außerhalb der Flotte. Bei Deye und Marstek ist die Steuerung noch experimentell: noch nicht an echter Hardware bestätigt."

@@ -630,6 +630,112 @@
   },
   "config_panel": {
     "field": {
+      "fixed_price": {
+        "name": "Prix normal",
+        "description": "Prix par kWh TTC en dehors des heures creuses."
+      },
+      "fixed_offpeak_price": {
+        "name": "Prix heures creuses",
+        "description": "Prix par kWh pendant les heures creuses. Vide : le prix normal toute la journée."
+      },
+      "fixed_offpeak_hours": {
+        "name": "Heures creuses",
+        "description": "Par exemple 23:00-07:00, plusieurs séparées par une virgule."
+      },
+      "fixed_feedin_price": {
+        "name": "Prix de revente",
+        "description": "Prix par kWh que vous recevez pour l'injection. Vide : rien."
+      },
+      "saldering": {
+        "name": "Compensation",
+        "description": "L'injection est compensée au prix d'achat."
+      },
+      "import_markup": {
+        "name": "Majoration d'achat",
+        "description": "Majoration du fournisseur par kWh sur le prix spot. Vide : la valeur par défaut du fournisseur."
+      },
+      "fixed_cost_per_day": {
+        "name": "Coût fixe par jour",
+        "description": "Vide : la valeur par défaut du fournisseur."
+      },
+      "grid_fee": {
+        "name": "Frais de réseau",
+        "description": "Coût du réseau par kWh. Vide : la valeur par défaut du fournisseur ou du pays."
+      },
+      "offpeak_hours": {
+        "name": "Heures creuses",
+        "description": "Les heures fixées pour votre adresse, par exemple 22:00-06:00. Vide : la valeur par défaut du pays."
+      },
+      "offpeak_hours_summer": {
+        "name": "Heures creuses été",
+        "description": "D'avril à octobre, si elles diffèrent. Vide : les mêmes qu'au-dessus."
+      },
+      "export_factor": {
+        "name": "Facteur de revente",
+        "description": "Part du prix spot payée pour l'injection."
+      },
+      "export_markup": {
+        "name": "Majoration de revente",
+        "description": "Montant par kWh ajouté au prix de revente, négatif pour un coût."
+      },
+      "email": {
+        "name": "E-mail",
+        "description": "L'adresse e-mail de votre compte fournisseur."
+      },
+      "password": {
+        "name": "Mot de passe",
+        "description": "De votre compte fournisseur ; utilisé uniquement pour se connecter, non conservé."
+      },
+      "access_token": {
+        "name": "Jeton d'accès",
+        "description": "Le jeton API de votre compte Tibber."
+      },
+      "client_id": {
+        "name": "ID client",
+        "description": "De votre accès API Nomos."
+      },
+      "client_secret": {
+        "name": "Secret client",
+        "description": "De votre accès API Nomos."
+      },
+      "otp": {
+        "name": "Code",
+        "description": "Le code reçu par e-mail."
+      },
+      "p1_device": {
+        "name": "Compteur P1",
+        "description": "L'appareil avec les capteurs de puissance de votre compteur P1. Sans lui, la régulation reste arrêtée."
+      },
+      "ip": {
+        "name": "Adresse IP",
+        "description": "De l'appareil dans votre réseau."
+      },
+      "port": {
+        "name": "Port",
+        "description": "Vide : le port par défaut."
+      },
+      "sn": {
+        "name": "Numéro de série"
+      },
+      "product": {
+        "name": "Modèle"
+      },
+      "kwh": {
+        "name": "Capacité",
+        "description": "Capacité utile de la batterie."
+      },
+      "pwr_max": {
+        "name": "Puissance maximale",
+        "description": "Puissance de charge et de décharge."
+      },
+      "blemac": {
+        "name": "Adresse Bluetooth",
+        "description": "Trouvée automatiquement."
+      },
+      "off_grid_device": {
+        "name": "Consommateur hors réseau",
+        "description": "Le consommateur sur la prise hors réseau de cet appareil."
+      },
       "allow_control": {
         "name": "Autoriser le pilotage",
         "description": "ZenMaster peut piloter cet appareil ; désactivé, l'appareil ne fait que remonter ses mesures et reste hors de la flotte. Pour Deye et Marstek, ce pilotage est encore expérimental : pas encore confirmé sur du matériel réel."

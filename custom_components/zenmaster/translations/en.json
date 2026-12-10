@@ -630,6 +630,112 @@
   },
   "config_panel": {
     "field": {
+      "fixed_price": {
+        "name": "Normal price",
+        "description": "Price per kWh incl. tax and VAT outside the off-peak hours."
+      },
+      "fixed_offpeak_price": {
+        "name": "Off-peak price",
+        "description": "Price per kWh in the off-peak hours. Empty: the normal price all day."
+      },
+      "fixed_offpeak_hours": {
+        "name": "Off-peak hours",
+        "description": "For example 23:00-07:00, several separated by a comma."
+      },
+      "fixed_feedin_price": {
+        "name": "Feed-in price",
+        "description": "Price per kWh you get for feed-in. Empty: nothing."
+      },
+      "saldering": {
+        "name": "Net metering",
+        "description": "Feed-in is settled at the import price."
+      },
+      "import_markup": {
+        "name": "Import markup",
+        "description": "Supplier markup per kWh on the spot price. Empty: the supplier's default."
+      },
+      "fixed_cost_per_day": {
+        "name": "Fixed cost per day",
+        "description": "Empty: the supplier's default."
+      },
+      "grid_fee": {
+        "name": "Grid fee",
+        "description": "Network cost per kWh. Empty: the supplier's or country's default."
+      },
+      "offpeak_hours": {
+        "name": "Off-peak hours",
+        "description": "The hours set for your address, for example 22:00-06:00. Empty: the country default."
+      },
+      "offpeak_hours_summer": {
+        "name": "Off-peak hours summer",
+        "description": "April to October, when they differ. Empty: the same as above."
+      },
+      "export_factor": {
+        "name": "Feed-in factor",
+        "description": "Share of the spot price paid for feed-in."
+      },
+      "export_markup": {
+        "name": "Feed-in markup",
+        "description": "Amount per kWh added to the feed-in price, negative for a cost."
+      },
+      "email": {
+        "name": "E-mail",
+        "description": "The e-mail of your supplier account."
+      },
+      "password": {
+        "name": "Password",
+        "description": "Of your supplier account; only used to log in, not stored."
+      },
+      "access_token": {
+        "name": "Access token",
+        "description": "The API token from your Tibber account."
+      },
+      "client_id": {
+        "name": "Client ID",
+        "description": "From your Nomos API access."
+      },
+      "client_secret": {
+        "name": "Client secret",
+        "description": "From your Nomos API access."
+      },
+      "otp": {
+        "name": "Code",
+        "description": "The code you received by e-mail."
+      },
+      "p1_device": {
+        "name": "P1 meter",
+        "description": "The device with the power sensors of your P1 meter. Without it the control stays off."
+      },
+      "ip": {
+        "name": "IP address",
+        "description": "Of the device in your network."
+      },
+      "port": {
+        "name": "Port",
+        "description": "Empty: the default port."
+      },
+      "sn": {
+        "name": "Serial number"
+      },
+      "product": {
+        "name": "Model"
+      },
+      "kwh": {
+        "name": "Capacity",
+        "description": "Usable battery capacity."
+      },
+      "pwr_max": {
+        "name": "Maximum power",
+        "description": "Charge and discharge power."
+      },
+      "blemac": {
+        "name": "Bluetooth address",
+        "description": "Found automatically."
+      },
+      "off_grid_device": {
+        "name": "Off-grid consumer",
+        "description": "The consumer on the off-grid socket of this device."
+      },
       "allow_control": {
         "name": "Allow control",
         "description": "ZenMaster may steer this device; off, the device only reports and stays out of the fleet. For Deye and Marstek this control is still experimental: not yet confirmed on real hardware."

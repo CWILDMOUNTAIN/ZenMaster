@@ -630,6 +630,112 @@
   },
   "config_panel": {
     "field": {
+      "fixed_price": {
+        "name": "Cena normalna",
+        "description": "Cena za kWh z podatkami i VAT poza godzinami pozaszczytowymi."
+      },
+      "fixed_offpeak_price": {
+        "name": "Cena pozaszczytowa",
+        "description": "Cena za kWh w godzinach pozaszczytowych. Puste: cena normalna przez cały dzień."
+      },
+      "fixed_offpeak_hours": {
+        "name": "Godziny pozaszczytowe",
+        "description": "Na przykład 23:00-07:00, kilka oddzielonych przecinkiem."
+      },
+      "fixed_feedin_price": {
+        "name": "Cena za oddanie",
+        "description": "Cena za kWh otrzymywana za oddanie do sieci. Puste: nic."
+      },
+      "saldering": {
+        "name": "Net metering",
+        "description": "Oddana energia jest rozliczana po cenie zakupu."
+      },
+      "import_markup": {
+        "name": "Marża zakupu",
+        "description": "Marża dostawcy za kWh do ceny spot. Puste: domyślna wartość dostawcy."
+      },
+      "fixed_cost_per_day": {
+        "name": "Koszt stały na dzień",
+        "description": "Puste: domyślna wartość dostawcy."
+      },
+      "grid_fee": {
+        "name": "Opłata sieciowa",
+        "description": "Koszt sieci za kWh. Puste: domyślna wartość dostawcy lub kraju."
+      },
+      "offpeak_hours": {
+        "name": "Godziny pozaszczytowe",
+        "description": "Godziny dla Twojego adresu, na przykład 22:00-06:00. Puste: domyślne dla kraju."
+      },
+      "offpeak_hours_summer": {
+        "name": "Godziny pozaszczytowe latem",
+        "description": "Od kwietnia do października, jeśli się różnią. Puste: takie same jak wyżej."
+      },
+      "export_factor": {
+        "name": "Współczynnik oddania",
+        "description": "Część ceny spot płacona za oddanie do sieci."
+      },
+      "export_markup": {
+        "name": "Marża oddania",
+        "description": "Kwota za kWh dodawana do ceny oddania, ujemna dla kosztu."
+      },
+      "email": {
+        "name": "E-mail",
+        "description": "Adres e-mail Twojego konta u dostawcy."
+      },
+      "password": {
+        "name": "Hasło",
+        "description": "Do konta u dostawcy; używane tylko do logowania, nie jest zapisywane."
+      },
+      "access_token": {
+        "name": "Token dostępu",
+        "description": "Token API z Twojego konta Tibber."
+      },
+      "client_id": {
+        "name": "ID klienta",
+        "description": "Z Twojego dostępu do API Nomos."
+      },
+      "client_secret": {
+        "name": "Sekret klienta",
+        "description": "Z Twojego dostępu do API Nomos."
+      },
+      "otp": {
+        "name": "Kod",
+        "description": "Kod otrzymany e-mailem."
+      },
+      "p1_device": {
+        "name": "Licznik P1",
+        "description": "Urządzenie z czujnikami mocy Twojego licznika P1. Bez niego regulacja pozostaje wyłączona."
+      },
+      "ip": {
+        "name": "Adres IP",
+        "description": "Urządzenia w Twojej sieci."
+      },
+      "port": {
+        "name": "Port",
+        "description": "Puste: port domyślny."
+      },
+      "sn": {
+        "name": "Numer seryjny"
+      },
+      "product": {
+        "name": "Model"
+      },
+      "kwh": {
+        "name": "Pojemność",
+        "description": "Użyteczna pojemność akumulatora."
+      },
+      "pwr_max": {
+        "name": "Moc maksymalna",
+        "description": "Moc ładowania i rozładowania."
+      },
+      "blemac": {
+        "name": "Adres Bluetooth",
+        "description": "Wykrywany automatycznie."
+      },
+      "off_grid_device": {
+        "name": "Odbiornik off-grid",
+        "description": "Odbiornik na gnieździe off-grid tego urządzenia."
+      },
       "allow_control": {
         "name": "Zezwól na sterowanie",
         "description": "ZenMaster może sterować tym urządzeniem; wyłączone, urządzenie tylko raportuje i pozostaje poza flotą. W przypadku Deye i Marstek sterowanie jest nadal eksperymentalne: jeszcze niepotwierdzone na prawdziwym sprzęcie."
