@@ -63,6 +63,7 @@ export class ZmOverview extends LitElement {
   @state() private _manageSel = '';  // the device its pencil opened the dialog on
   @state() private _onboardName: string | null = null;
   @state() private _narrow = NARROW.matches;
+  @state() private _ctlOpen = false;  // on the phone the controls start folded to their header
   @state() private _day: string | null = null;  // the past day shown, null for the live plan
   @state() private _dayD: any = null;
   @state() private _err: string | null = null;
@@ -138,6 +139,9 @@ export class ZmOverview extends LitElement {
       .ppop .pr { display: flex; align-items: baseline; gap: 8px; font-family: var(--zm-font-display); font-size: var(--zm-fs-l); font-weight: 600; color: #1fb89a; }
       .ppop .pr small { font-family: var(--zm-font-body); font-size: var(--zm-fs-s); color: var(--zm-text-dim); }
       .ctl .grid.off { opacity: 0.45; }
+      .ctl .fold { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 0; border: none; background: none; cursor: pointer; font: inherit; color: var(--zm-text); }
+      .ctl .fold svg { color: #1fb89a; transition: transform .15s; }
+      .ctl .fold.open svg { transform: rotate(180deg); }
       .ctl .i { flex: none; width: 22px; height: 22px; border-radius: 7px; display: flex; align-items: center; justify-content: center; background: var(--zm-card); color: #1fb89a; }
       .ctl .s { margin-left: auto; font-size: var(--zm-fs-s); font-weight: 800; text-transform: uppercase; letter-spacing: 0.07em; color: var(--zm-text-faint); }
       .ctl .grid { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center; gap: 8px; }
@@ -404,15 +408,17 @@ export class ZmOverview extends LitElement {
     // with optimize on the solver sets the mode each quarter: the select is off and its name says so
     const opt = this.hass?.states?.[e.optimize]?.state === 'on';
     const modeName = (o: string) => opt ? `⚙ ${this.hass?.formatEntityState?.(mode, o) ?? o} · ${t('ui.devices.by_solver', 'solver')}` : this.hass?.formatEntityState?.(mode, o) ?? o;
+    // on the phone the header folds the fields away and shows the mode instead of the version
+    const foldable = inline && this._narrow, folded = foldable && !this._ctlOpen;
     return html`
       <div class="ctl ${inline ? 'inline' : ''}">
-        <div class="h"><span class="i"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"></path></svg></span>${t('ui.devices.controls', 'Controls')}${this.view === 'plan' ? this._playCtl() : nothing}<span class="s">${this.version ? `v${this.version}` : t('ui.devices.steering', 'sturing')}</span></div>
-        <div class="grid ${on ? 'off' : ''}">
+        <div class="h"><span class="i"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"></path></svg></span>${t('ui.devices.controls', 'Controls')}${this.view === 'plan' ? this._playCtl() : nothing}${folded ? nothing : html`<span class="s">${this.version ? `v${this.version}` : t('ui.devices.steering', 'sturing')}</span>`}${foldable ? html`<button class="fold ${folded ? '' : 'open'}" @click=${() => { this._ctlOpen = !this._ctlOpen; }}>${folded && mode ? modeName(mode.state) : nothing}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg></button>` : nothing}</div>
+        ${folded ? nothing : html`<div class="grid ${on ? 'off' : ''}">
           <label class="fld"><span>${t('ui.devices.mode', 'Modus')}</span><div class="box"><select .value=${live(this._pendingMode ?? mode?.state ?? '')} ?disabled=${!mode || on || opt} @change=${pick}>${(mode?.attributes?.options ?? []).map((o: string) => html`<option value=${o} ?selected=${o === mode.state}>${modeName(o)}</option>`)}</select></div></label>
           <label class="fld"><span>${t('ui.devices.manual', 'Handmatig')}</span><div class="box"><input type="number" .value=${String(mp?.state ?? '')} ?disabled=${!mp || on} @change=${setNum(e.manual_power)} /><em>W</em></div></label>
           <label class="fld"><span>${t('ui.devices.max_grid', 'Max net')}</span><div class="box"><input type="number" .value=${String(e.max_kw ?? '')} ?disabled=${on} @change=${(ev: Event) => this._saveMaxKw(Number((ev.target as HTMLInputElement).value))} /><em>kW</em></div></label>
           <label class="fld"><span>${t('ui.devices.correction', 'Correctie')}</span><div class="box"><input type="number" .value=${String(sc?.state ?? '')} ?disabled=${!sc || on} @change=${setNum(e.setpoint_correction)} /><em>W</em></div></label>
-        </div>
+        </div>`}
       </div>`;
   }
 

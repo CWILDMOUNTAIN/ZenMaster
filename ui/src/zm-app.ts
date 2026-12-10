@@ -253,7 +253,8 @@ export class ZmApp extends LitElement {
       @media (max-width: 760px) {
         .wrap { padding: 0 14px 90px; }
         header.top { padding: 0 0 2px; gap: 10px; justify-content: space-between; flex-wrap: wrap; }
-        .logo img { height: 84px; width: 84px; }
+        .logo img { height: 36px; width: 36px; }
+        .logo .wordmark { display: none; }
         .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; gap: 0; border-radius: 18px 18px 0 0; border-width: 1px 0 0 0; padding: 7px 2px; padding-bottom: calc(7px + env(safe-area-inset-bottom)); box-shadow: 0 -4px 22px rgba(0,0,0,0.1); }
         .tab { flex-direction: column; gap: 3px; padding: 8px 6px; font-size: var(--zm-fs-s); }
         .tab[aria-selected='true'] { background: transparent; color: var(--zm-primary); box-shadow: none; }
