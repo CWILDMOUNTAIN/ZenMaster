@@ -29,6 +29,7 @@ from .solver.battery import DistributionEntry
 from .solver.boiler import BoilerElectric, BoilerHeatPump
 from .solver.consumers.appliance import Appliance
 from .solver.consumers.ev import ElectricVehicle
+from .solver.consumers.short_load import ShortLoad
 from .solver.dynamicprice import DynamicPrice
 from .solver.forecast import Forecast, SolarPanel
 from .solver.heating import HeatingHeatPump, PoolHeatPump
@@ -57,6 +58,7 @@ SUBENTRY_TYPES = {
     "boiler_heat_pump": BoilerHeatPump,
     "boiler_electric": BoilerElectric,
     "pool_heat_pump": PoolHeatPump,
+    "short_load": ShortLoad,
 }
 
 # every brand ZenMaster speaks to; the config flow asks them about a find before the entry exists
@@ -608,7 +610,6 @@ class Coordinator:
         # one phase: the total is L1, also for a meter that reports no phases
         if self.distribution.phases == 1:
             power[Phase.l1] = p1
-        # the loads the regulation leaves out: their watts come off the demand only, the meter and the phase guard keep the real reading
-        d = self.distribution
-        d.ignored = sum(float(s.state) * watt_factor(s) for n in (1, 2, 3) if (eid := getattr(d, f"ignore_entity_{n}")) and (s := self.hass.states.get(eid)) and s.state not in ("unknown", "unavailable"))
+        # the short loads the regulation leaves out: their watts come off the demand only, the meter and the phase guard keep the real reading
+        self.distribution.ignored = sum(float(s.state) * watt_factor(s, c.phase) for c in self.consumers if isinstance(c, ShortLoad) and (s := self.hass.states.get(c.power_entity)) and s.state not in ("unknown", "unavailable"))
         self.hass.async_create_task(self.distribution._process_p1(int(p1), power, now=time.time()))

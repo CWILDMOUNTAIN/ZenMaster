@@ -422,6 +422,64 @@
       "abort": {
         "reconfigure_successful": "Settings saved"
       }
+    },
+    "short_load": {
+      "entry_type": "Short load",
+      "initiate_flow": {
+        "user": "Add short load",
+        "reconfigure": "Reconfigure short load"
+      },
+      "step": {
+        "user": {
+          "title": "Add short load",
+          "description": "Enter the name and the links. Everything can also be changed later in the ZenMaster panel.",
+          "data": {
+            "name": "Name"
+          },
+          "data_description": {
+            "name": "Name; HA names the device and its entities after it."
+          },
+          "sections": {
+            "link": {
+              "name": "Linking",
+              "data": {
+                "power_entity": "Power measurement"
+              },
+              "data_description": {
+                "power_entity": "Sensor with the electrical power or the current of this device. Amperes are converted to watts using the phase."
+              }
+            }
+          }
+        },
+        "reconfigure": {
+          "title": "Reconfigure short load",
+          "description": "Adjust the settings. The panel shows the same fields.",
+          "data": {
+            "name": "Name"
+          },
+          "data_description": {
+            "name": "Name; HA names the device and its entities after it."
+          },
+          "sections": {
+            "link": {
+              "name": "Linking",
+              "data": {
+                "power_entity": "Power measurement"
+              },
+              "data_description": {
+                "power_entity": "Sensor with the electrical power or the current of this device. Amperes are converted to watts using the phase."
+              }
+            }
+          }
+        }
+      },
+      "error": {
+        "name_exists": "This name is already in use",
+        "name_required": "Enter a name"
+      },
+      "abort": {
+        "reconfigure_successful": "Settings saved"
+      }
     }
   },
   "entity": {
@@ -990,7 +1048,8 @@
         "ev": "EV charger",
         "heatpump": "Heat pump",
         "pool": "Pool",
-        "washingmachine": "Washing machine"
+        "washingmachine": "Washing machine",
+        "short_load": "Short load"
       },
       "consumers": {
         "add": "Add consumer",
@@ -1057,7 +1116,8 @@
         "house": "Heat pump",
         "pool": "Pool",
         "pool_heat_pump": "Pool",
-        "washingmachine": "Washing machine"
+        "washingmachine": "Washing machine",
+        "short_load": "Short load"
       },
       "settings": {
         "empty": "No settings in the schema.",

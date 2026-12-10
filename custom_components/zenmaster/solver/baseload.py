@@ -7,6 +7,7 @@ import numpy as np
 from homeassistant.components.recorder import get_instance
 from homeassistant.components.recorder.statistics import statistics_during_period
 
+from .consumers.short_load import ShortLoad
 from .solver import LpSolver, SolverEntry
 from ..const import Phase, watt_factor
 
@@ -68,9 +69,10 @@ class BaseLoad(SolverEntry):
 
         p1_ids = {eid for s in slots for eid, _ in s}
         batt_ids = {i for d in batteries for i in (eid(d, "home_output"), eid(d, "home_input")) if i}
-        # every metered consumer, also one without manage; one on a battery's off-grid socket is in neither P1 nor the battery's grid side, so it is not taken off
+        # every metered consumer, also one without manage; one on a battery's off-grid socket is in neither P1 nor the battery's grid side, so it is not taken off,
+        # and a short load is planned by nobody, so it stays in the house load
         sockets = {d.off_grid_consumer for d in batteries}
-        consumers = [c for c in lp.globals.get("consumers", []) if c.power_entity and c.id not in sockets]
+        consumers = [c for c in lp.globals.get("consumers", []) if c.power_entity and c.id not in sockets and not isinstance(c, ShortLoad)]
         cons_ids = {c.power_entity for c in consumers}
         all_ids = p1_ids | set(solar_ac) | batt_ids | cons_ids
         if not p1_ids:

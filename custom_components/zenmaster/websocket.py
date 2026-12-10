@@ -21,6 +21,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, OPEN_METEO_URL, SchemaAction, stat_to_time, watt_factor
 from .coordinator import SUBENTRY_TYPES, title_taken
+from .solver.consumers.short_load import ShortLoad
 from .solver.forecast import SolarPanel
 
 
@@ -37,6 +38,7 @@ CONSUMER_TILES = {
     "boiler_hp": ("boiler_heat_pump", "", "#f5a623", "boiler"),
     "boiler_electric": ("boiler_electric", "", "#f5a623", "boiler_e"),
     "pool": ("pool_heat_pump", "", "#4aa3df", "pool"),
+    "short_load": ("short_load", "", "#9aa0a6", "plug"),
 }
 
 
@@ -455,6 +457,7 @@ async def ws_get_day(hass, connection, msg):
     ids = {sid: (eid, f) for sid, (key, f) in keys.items() if (eid := getattr(dist.entities.get(key), "entity_id", None))}
     cons = {f"{c.id}_power": (c.power_entity, watt_factor(hass.states.get(c.power_entity), c.phase) / 1000.0) for c in coord.consumers if c.power_entity}
     ids |= cons
+    modelled = [f"{c.id}_power" for c in coord.consumers if c.power_entity and not isinstance(c, ShortLoad)]  # a short load stays in the house load, as in the baseload
     # every battery's own AC meters, delivery and charging, in kW: its lane is the one difference of the two
     for d in dist.devices:
         for suffix, key in (("discharge", "home_output"), ("charge", "home_input")):
@@ -478,7 +481,7 @@ async def ws_get_day(hass, connection, msg):
         series[sid] = [s / n if n else 0.0 for s, n in zip(sums, counts)]
     # the plan's house load is the base without the consumers, as the baseload takes it
     if "load" in series:
-        series["load"] = [max(0.0, v - sum(series[k][q] for k in cons)) for q, v in enumerate(series["load"])]
+        series["load"] = [max(0.0, v - sum(series[k][q] for k in modelled)) for q, v in enumerate(series["load"])]
 
     # the outside temperature per quarter of that day; the Open-Meteo forecast API also serves the recent past
     params = {"latitude": hass.config.latitude, "longitude": hass.config.longitude, "minutely_15": "temperature_2m", "timezone": hass.config.time_zone, "start_date": msg["day"], "end_date": msg["day"]}

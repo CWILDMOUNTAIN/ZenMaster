@@ -422,6 +422,64 @@
       "abort": {
         "reconfigure_successful": "Ustawienia zapisane"
       }
+    },
+    "short_load": {
+      "entry_type": "Krótki odbiornik",
+      "initiate_flow": {
+        "user": "Dodaj krótki odbiornik",
+        "reconfigure": "Skonfiguruj ponownie krótki odbiornik"
+      },
+      "step": {
+        "user": {
+          "title": "Dodaj krótki odbiornik",
+          "description": "Podaj nazwę i powiązania. Wszystko można też zmienić później w panelu ZenMaster.",
+          "data": {
+            "name": "Nazwa"
+          },
+          "data_description": {
+            "name": "Nazwa; HA nazywa według niej urządzenie i jego encje."
+          },
+          "sections": {
+            "link": {
+              "name": "Powiązania",
+              "data": {
+                "power_entity": "Pomiar mocy"
+              },
+              "data_description": {
+                "power_entity": "Czujnik z mocą elektryczną lub prądem tego urządzenia. Ampery są przeliczane na waty na podstawie fazy."
+              }
+            }
+          }
+        },
+        "reconfigure": {
+          "title": "Skonfiguruj ponownie krótki odbiornik",
+          "description": "Dostosuj ustawienia. Panel pokazuje te same pola.",
+          "data": {
+            "name": "Nazwa"
+          },
+          "data_description": {
+            "name": "Nazwa; HA nazywa według niej urządzenie i jego encje."
+          },
+          "sections": {
+            "link": {
+              "name": "Powiązania",
+              "data": {
+                "power_entity": "Pomiar mocy"
+              },
+              "data_description": {
+                "power_entity": "Czujnik z mocą elektryczną lub prądem tego urządzenia. Ampery są przeliczane na waty na podstawie fazy."
+              }
+            }
+          }
+        }
+      },
+      "error": {
+        "name_exists": "Ta nazwa jest już używana",
+        "name_required": "Podaj nazwę"
+      },
+      "abort": {
+        "reconfigure_successful": "Ustawienia zapisane"
+      }
     }
   },
   "entity": {
@@ -990,7 +1048,8 @@
         "ev": "Ładowarka EV",
         "heatpump": "Pompa ciepła",
         "pool": "Basen",
-        "washingmachine": "Pralka"
+        "washingmachine": "Pralka",
+        "short_load": "Krótki odbiornik"
       },
       "consumers": {
         "add": "Dodaj odbiornik",
@@ -1057,7 +1116,8 @@
         "house": "Pompa ciepła",
         "pool": "Basen",
         "pool_heat_pump": "Basen",
-        "washingmachine": "Pralka"
+        "washingmachine": "Pralka",
+        "short_load": "Krótki odbiornik"
       },
       "settings": {
         "empty": "Brak ustawień w schemacie.",

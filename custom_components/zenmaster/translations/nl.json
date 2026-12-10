@@ -422,6 +422,64 @@
       "abort": {
         "reconfigure_successful": "Instellingen opgeslagen"
       }
+    },
+    "short_load": {
+      "entry_type": "Korte verbruiker",
+      "initiate_flow": {
+        "user": "Korte verbruiker toevoegen",
+        "reconfigure": "Korte verbruiker aanpassen"
+      },
+      "step": {
+        "user": {
+          "title": "Korte verbruiker toevoegen",
+          "description": "Vul de naam en de koppelingen in. Alles is later ook in het ZenMaster-paneel aan te passen.",
+          "data": {
+            "name": "Naam"
+          },
+          "data_description": {
+            "name": "Naam; HA noemt het apparaat en zijn entiteiten ernaar."
+          },
+          "sections": {
+            "link": {
+              "name": "Koppeling",
+              "data": {
+                "power_entity": "Vermogensmeting"
+              },
+              "data_description": {
+                "power_entity": "Sensor met het elektrische vermogen of de stroom van dit apparaat. Ampere wordt met de fase naar watt omgerekend."
+              }
+            }
+          }
+        },
+        "reconfigure": {
+          "title": "Korte verbruiker aanpassen",
+          "description": "Pas de instellingen aan. Het paneel toont dezelfde velden.",
+          "data": {
+            "name": "Naam"
+          },
+          "data_description": {
+            "name": "Naam; HA noemt het apparaat en zijn entiteiten ernaar."
+          },
+          "sections": {
+            "link": {
+              "name": "Koppeling",
+              "data": {
+                "power_entity": "Vermogensmeting"
+              },
+              "data_description": {
+                "power_entity": "Sensor met het elektrische vermogen of de stroom van dit apparaat. Ampere wordt met de fase naar watt omgerekend."
+              }
+            }
+          }
+        }
+      },
+      "error": {
+        "name_exists": "Deze naam is al in gebruik",
+        "name_required": "Geef een naam op"
+      },
+      "abort": {
+        "reconfigure_successful": "Instellingen opgeslagen"
+      }
     }
   },
   "entity": {
@@ -990,7 +1048,8 @@
         "ev": "EV-lader",
         "heatpump": "Warmtepomp",
         "pool": "Zwembad",
-        "washingmachine": "Wasmachine"
+        "washingmachine": "Wasmachine",
+        "short_load": "Korte verbruiker"
       },
       "consumers": {
         "add": "Verbruiker toevoegen",
@@ -1057,7 +1116,8 @@
         "house": "Warmtepomp",
         "pool": "Zwembad",
         "pool_heat_pump": "Zwembad",
-        "washingmachine": "Wasmachine"
+        "washingmachine": "Wasmachine",
+        "short_load": "Korte verbruiker"
       },
       "settings": {
         "empty": "Geen instellingen in het schema.",

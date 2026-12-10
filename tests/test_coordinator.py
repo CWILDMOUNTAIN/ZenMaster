@@ -13,6 +13,7 @@ from custom_components.zenmaster.coordinator import Coordinator
 from custom_components.zenmaster.number import HaNumber
 from custom_components.zenmaster.select import HaSelect
 from custom_components.zenmaster.sensor import HaSensor
+from custom_components.zenmaster.solver.consumers.short_load import ShortLoad
 from tests.playground.live import live_set
 
 for cls in (HaSensor, HaNumber, HaBinarySensor, HaSelect):
@@ -65,11 +66,13 @@ def test_track_p1_net_total_wins_and_phases_map(monkeypatch) -> None:
     assert (got["p1"], got["power"]) == (1200, [0.0, 500, -400, 300])
 
 
-def test_an_ignored_load_comes_off_the_demand_only(monkeypatch) -> None:
-    # a Quooker of 2 kW on a smart plug: the battery does not follow it, the meter, its phases and the phase guard keep the real reading
+def test_a_short_load_comes_off_the_demand_only(monkeypatch) -> None:
+    # a Quooker of 2 kW on a smart plug, a short-load consumer: the battery does not follow it, the meter, its phases and the phase guard keep the real reading
     coord, _ = make_coordinator(monkeypatch, [power_entity("sensor.p1_power"), power_entity("sensor.p1_power_phase_1")])
     coord._track_p1("device")
-    coord.distribution.ignore_entity_1 = "sensor.quooker_power"
+    quooker = ShortLoad()
+    quooker.power_entity = "sensor.quooker_power"
+    coord.consumers.append(quooker)
     values = {"sensor.p1_power": ("2300", "W"), "sensor.p1_power_phase_1": ("2300", "W"), "sensor.quooker_power": ("2.0", "kW")}
     coord.hass.states = SimpleNamespace(get=lambda eid: SimpleNamespace(state=values[eid][0], attributes={"unit_of_measurement": values[eid][1]}))
     got = {}
