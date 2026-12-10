@@ -16,14 +16,15 @@ You choose a provider on the price card. The implementations live in `solver/dyn
 | Tibber | Tibber API with your access token | `total` (all-in) and `energy` price, today and tomorrow |
 | Zonneplan | Zonneplan app API, linked with a mailed one-time code | All-in and tax-excluded price; quarter-hourly preferred, hourly as fallback |
 | NOMOS (DE) | NOMOS API with client credentials | All-in price (incl. VAT) and its electricity share |
-| Octopus Energy (DE) | Octopus (Kraken) GraphQL API | Flat or time-of-use rate, and the forecast periods of a dynamic tariff |
+| Octopus Energy (DE) | Octopus (Kraken) GraphQL API | Flat or time-of-use rate, and the forecast periods of a dynamic tariff; an expired login is renewed once by itself |
 | EDF Tempo (FR) | Public Tempo colour API (`api-couleur-tempo.fr`), no login | The six rates (blue, white and red, off-peak and peak) over the colour of today and tomorrow |
+| Fixed tariff | Your contract, entered on the price card; nothing is fetched | A normal price, an optional off-peak price with its hours, and a feed-in price |
 | NextEnergy | No day-ahead of its own | The indicative forecast plus the tariff table only |
 | Wholesale and named suppliers | Energy-Charts day-ahead | Spot plus the supplier's tariff from `tariffs.json` |
 
 The named suppliers in the last row are ANWB Energie, Vandebron and Eneco (NL), EnBW (DE), Ebem, Octa+ and Eneco (BE), Sobry and Frank Energie (FR), aWATTar and smartENERGY (AT). They have no API of their own in ZenMaster: their price is the Energy-Charts spot price with their markup applied.
 
-Every provider first fetches the indicative seven-day wholesale curve of **EpexPredictor**, then overwrites it with the real prices it has. Where the real prices end is remembered, so the outlook can show which part is a forecast. NextEnergy has no real prices, so its whole curve is indicative.
+Every provider first fetches the indicative seven-day wholesale curve of **EpexPredictor**, then overwrites it with the real prices it has. Where the real prices end is remembered, so the outlook can show which part is a forecast. NextEnergy has no real prices, so its whole curve is indicative. The fixed tariff fetches nothing: every quarter of the seven days is real, so it has no forecast tail.
 
 Refresh: on a cold start, and each day once the market publish time (13:00 for every country in the table) has passed, again every quarter until the prices for tomorrow are in. After every refresh the sell price is capped at the buy price, so the planner never sees "free money".
 
@@ -79,6 +80,8 @@ sell = spot x export_factor + export_markup
 
 Providers that deliver an all-in price (Tibber, Zonneplan, NOMOS, Octopus) use that price directly for the real quarters. For the forecast tail they add the average difference between their all-in price and the spot price over the real quarters. Frank Energie builds its tail as `spot x (1 + VAT/100) + sourcing markup + energy tax`, with the last markup and tax it received. NOMOS and Octopus apply the country's feed-in rule to the sell price; Tibber, Zonneplan and Frank use the provider's market price as sell price.
 
+**Fixed tariff.** The prices on the card are used as they are, so enter them as your contract charges them. Every quarter gets the normal price, or the off-peak price inside the off-peak hours. The hours are written like `23:00-07:00` or `22h00-6h00 ; 14h-17h`: every two times are one range, and a range may pass midnight. The off-peak hours only count with an off-peak price; hours that cannot be read leave the whole day at the normal price, with a warning in the log. The sell price is the feed-in price, or 0 when it is empty.
+
 ## Beyond the day-ahead prices
 
 ```mermaid
@@ -126,4 +129,4 @@ For EDF Tempo the shaped buy tail is then held to the Tempo rules, per quarter o
 
 See [The planner](https://github.com/FireSon/ZenMaster/wiki/The-Planner) for how these prices drive the plan and [Battery model](https://github.com/FireSon/ZenMaster/wiki/Battery-Model) for how the battery uses them.
 
-**In the code:** `custom_components/zenmaster/solver/dynamicprice.py`, `custom_components/zenmaster/solver/dynamicprices/` (`energycharts.py`, `nordpool.py`, `frank.py`, `tibber.py`, `zonneplan.py`, `nomos.py`, `octopus.py`, `tempo.py`, `nextenergy.py`, `tariffs.json`)
+**In the code:** `custom_components/zenmaster/solver/dynamicprice.py`, `custom_components/zenmaster/solver/dynamicprices/` (`energycharts.py`, `nordpool.py`, `frank.py`, `tibber.py`, `zonneplan.py`, `nomos.py`, `octopus.py`, `tempo.py`, `fixed.py`, `nextenergy.py`, `tariffs.json`)

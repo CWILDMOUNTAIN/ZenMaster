@@ -11,6 +11,7 @@ A consumer can hang on the off-grid socket of a SolarFlow. The battery then feed
 | **Pool heat pump** | Keeps the pool in its temperature band at the lowest cost | [Hot water tank](https://github.com/FireSon/ZenMaster/wiki/Hot-Water-Tank) |
 | **Dishwasher, washing machine, dryer, custom appliances** | Once armed, places the cycle in the cheapest window before its deadline, within the phase limits | [Appliances and EV](https://github.com/FireSon/ZenMaster/wiki/Appliances-and-EV) |
 | **EV charger** | Off, solar (opportunistic while it pays), plan (reach a target SoC before departure) or fast | [Appliances and EV](https://github.com/FireSon/ZenMaster/wiki/Appliances-and-EV) |
+| **Short load** | Leaves a short, large load such as a Quooker out of the battery regulation; never planned | [Short load](https://github.com/FireSon/ZenMaster/wiki/Consumers#short-load) |
 
 ## Heat pump for space heating
 
@@ -51,3 +52,10 @@ With another switch type, an appliance that waits without drawing power is armed
 ### Program duration
 
 With a program duration sensor (for example Home Connect's estimated total program time) the learned cycle is stretched or shortened to the selected program's length.
+
+## Short load
+
+A short load is a large load that runs for seconds, such as a Quooker on a smart plug. By the time the batteries have followed it, it is gone again. Add it with the **Short load** tile: a name, its power measurement and, under Expert, its phase.
+
+- Its power comes off the demand the batteries follow, see [Real-time control](https://github.com/FireSon/ZenMaster/wiki/Real-Time-Control). The P1 meter, its phases and the phase guard keep the real reading.
+- It is never planned and has no switch. It stays in the base load of the house, so the plan still counts on its energy, see [Solar, base load and phases](https://github.com/FireSon/ZenMaster/wiki/Solar-Base-Load-and-Phases).

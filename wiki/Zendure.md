@@ -19,6 +19,7 @@ flowchart LR
 - Steered over the local zenSDK HTTP API where the device has it, otherwise over a local MQTT broker, with Bluetooth as fallback.
 - Devices are found automatically over MQTT, mDNS and Bluetooth.
 - **Pair** under the lanes in the panel connects a new battery over Bluetooth.
+- A device on zenSDK counts as offline only after three failed rounds in a row. A device that announces a second address over mDNS (LAN and Wi-Fi) keeps its working zenSDK address.
 
 ## The own MQTT broker
 
@@ -28,8 +29,10 @@ ZenMaster runs its own MQTT broker for the Zendure devices, on port 8883 with TL
 - A device that connects from an address ZenMaster does not know yet is admitted as a newcomer: it only reports until you let the fleet steer it.
 - While a battery is being paired over Bluetooth, it may connect from a new address for ten minutes.
 
+The Zendure settings for the connection: **Broker** is Internal (Home Assistant is the broker) or External (another broker, such as the EMQX add-on, with its address, port, user and password). **Status** shows whether the connection works, or why not: connecting, listening, port taken, connected, login refused, disconnected or unreachable. **MQTT log** writes every raw MQTT message, secrets masked, to `zenmaster_mqtt.jsonl` in the config folder (20 MB per file, 3 old files kept).
+
 > [!WARNING]
-> If another broker already holds port 8883 (for example the EMQX add-on), ZenMaster cannot start its broker and shows a notification. It then switches the Zendure setting Connection to External, with that broker on Home Assistant's own address, and Status shows whether it connects. To use the own broker again, stop that broker and set Connection back to Internal. If you keep EMQX 6, see [EMQX 6 setup for Zendure devices](https://github.com/FireSon/ZenMaster/blob/main/docs/emqx6-zendure-setup.md).
+> If another broker already holds port 8883 (for example the EMQX add-on), ZenMaster cannot start its broker and shows a notification. It then switches the Zendure setting Broker to External, with that broker on Home Assistant's own address, and Status shows whether it connects. To use the own broker again, stop that broker and set Broker back to Internal. If you keep EMQX 6, see [EMQX 6 setup for Zendure devices](https://github.com/FireSon/ZenMaster/blob/main/docs/emqx6-zendure-setup.md).
 
 ## Planning
 
@@ -37,6 +40,8 @@ ZenMaster runs its own MQTT broker for the Zendure devices, on port 8883 with TL
 - The plan charges when power is cheap or solar is left over and discharges when it is expensive, within the phase limits of the connection.
 - The phase of each battery is detected from its power jumps in the recorder history. See [Solar, base load and phases](https://github.com/FireSon/ZenMaster/wiki/Solar-Base-Load-and-Phases).
 - A battery that has not been full for a while gets a growing discount in the plan to charge to 100 %, so the plan picks a cheap or sunny moment for it. On day 30 without a full charge, once above 80 % SoC, it leaves the fleet and charges to full. See [Battery model](https://github.com/FireSon/ZenMaster/wiki/Battery-Model).
+- The plan charges a battery at its `charge_max_power`, so a SolarFlow set below its rated power gets enough charge quarters.
+- A Hyper that reports an `autoModel` other than 0 ignores the limits ZenMaster writes; a Hyper that ZenMaster steers gets `autoModel` 0 written back once.
 
 ## Off-grid socket
 

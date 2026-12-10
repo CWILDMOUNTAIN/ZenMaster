@@ -11,7 +11,7 @@ ZenMaster adds its own panel to the Home Assistant sidebar, with five tabs: **Pl
 | **P1** | Grid import (+, red) or export (-, green) now, in total and per phase (L1, L2, L3), each phase in its own colour |
 | **Power** | What the batteries deliver (+) or take (-) now |
 | **Solar** | Solar production now |
-| **Savings** | What the plan saved today |
+| **Costs** | What today cost so far, what it is expected to cost (booked plus the plan for the rest of today), and the savings |
 | **Consumers** | What the managed consumers draw now |
 
 Both signs read from the house: a plus is power coming into the house, from the grid on the P1 tile and from the batteries on the Power tile.
@@ -43,9 +43,13 @@ With the arrows above the controls you step back through earlier days. The chart
 | **Max grid** | The connection limit in kW. The plan keeps every phase under its third of it |
 | **Correction** | A fixed offset on the setpoint, in W |
 
+## History
+
+The History tab shows per day the cost, the battery saving and the solar saving, see [Battery model](https://github.com/FireSon/ZenMaster/wiki/Battery-Model#cost-log).
+
 ## Device and consumer lanes
 
-Under the chart each battery and each consumer has its own lane with its plan per quarter, or on an earlier day what it really did. Hover a bar to see its time and power. Each row shows its phase, its power now and, for a battery, its state of charge.
+Under the chart each battery and each consumer has its own lane with its plan per quarter, or on an earlier day what it really did. Hover a bar to see its time and power. Each row shows its phase, its power now and, for a battery, its state of charge. A battery with its own panels shows their power under its net power. Hover a consumer's name to see its control buttons.
 
 - **Add** opens the Add dialog.
 - **All devices** toggles between all and only the online devices.

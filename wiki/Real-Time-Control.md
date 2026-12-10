@@ -20,7 +20,7 @@ In **Individual** mode each battery gets its own planned AC setpoint for the qua
 
 ## The fleet setpoint
 
-On every P1 reading the demand is what the meter shows plus what the fleet delivers now (plus an optional `setpoint_correction`). Positive means the house needs power (discharge), negative means there is a surplus (charge). The mode then shapes it:
+On every P1 reading the demand is what the meter shows plus what the fleet delivers now (plus an optional `setpoint_correction`), minus what the [short loads](https://github.com/FireSon/ZenMaster/wiki/Consumers#short-load) draw now. Positive means the house needs power (discharge), negative means there is a surplus (charge). The mode then shapes it:
 
 | Mode | Setpoint |
 | --- | --- |
@@ -85,7 +85,7 @@ flowchart TD
 
 ## Phase guard
 
-The connection limit per phase is `max_kw / 3`. Normally the whole fleet shares one setpoint. The phase guard takes over when a phase reads over its limit, or when the total demand would not fit with a margin of 230 W (1 A at 230 V) per phase.
+The connection limit per phase is `max_kw / 3`; on a one-phase connection the whole `max_kw` is the limit on L1. Normally the whole fleet shares one setpoint. The phase guard takes over when a phase reads over its limit, or when the total demand would not fit with a margin of 230 W (1 A at 230 V) per phase.
 
 - **Room per phase:** the limit minus 230 W minus the house load on that phase (the meter plus what the batteries on it deliver now).
 - **A phase over its limit** is limited: its own batteries deliver (or stop charging) to bring it 1 A under the limit, as far as they can. If that is not enough, the three-phase batteries help, a third of their power landing on each phase.

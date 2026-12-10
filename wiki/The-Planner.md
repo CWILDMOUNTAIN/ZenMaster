@@ -45,7 +45,7 @@ The fixed load is the background load of the house per phase (a weekday and hour
 
 ## The phase limits
 
-A three-phase connection has a limit per phase: `max_kw / 3`. For each phase L1, L2 and L3 there is one row per quarter:
+A three-phase connection has a limit per phase: `max_kw / 3`. With the distribution setting `phases` at 1, the whole `max_kw` is the limit on L1 and only L1 is planned. For each phase there is one row per quarter:
 
 ```
 sum(draw on this phase) + 1/3 * sum(draw on all three phases) <= max(0, phase_limit - fixed load on this phase)
