@@ -19,6 +19,7 @@ ZenMaster steers Deye three-phase hybrid inverters (SG04LP3 / SG05LP3 family and
 - A discharge setpoint on **Export First**, with the discharge current and the time-of-use program powers.
 - A grid charge through the grid charge current.
 - Its own settings are put back, and only forgotten once a read back shows it took them.
+- The inverter's own shutdown SOC is read and shown as `soc_min`; when it changes, the plan is built again.
 - Control is opt-in per device (**Allow control**) and off by default. Without it the device only reports.
 
 > [!CAUTION]

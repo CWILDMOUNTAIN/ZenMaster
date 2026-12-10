@@ -8,7 +8,7 @@ Per battery and per quarter there are five columns:
 
 | Column | Meaning | Upper bound |
 | --- | --- | --- |
-| AC charge | power taken from the house grid into the pack | rated charge power |
+| AC charge | power taken from the house grid into the pack | rated charge power; for a Zendure the `charge_max_power` you set |
 | AC discharge | power delivered from the pack to the house | rated discharge power |
 | DC solar in | the battery's own panels charging the pack | own solar forecast |
 | DC solar out | the battery's own panels delivered through its inverter | own solar forecast |
@@ -117,5 +117,15 @@ Shifted consumers add their own saving to the same total:
 
 - **Heating:** the energy used, at the price of its quarter, against the average buy price of the coming 24 hours.
 - **Appliances:** the energy of a cycle at the price when it was armed, against what the cycle really cost.
+
+## Cost log
+
+ZenMaster also books every quarter three costs from the kWh counters: what the quarter cost as measured, what it would have cost without the batteries, and what it would have cost without batteries and solar. The differences are the battery saving and the solar saving.
+
+- Without the batteries their AC flows are gone and their own panels feed the house directly. Without solar as well, the whole house comes from the grid.
+- A pack's own panels feed its inverter first; the rest goes into the pack.
+- What goes into a pack is kept as two pools, solar and grid, each with its cost. AC charging that would otherwise have been exported counts as solar, at the sell price it gave up. What comes out takes both pools in proportion, so stored solar counts as solar saving when it leaves the pack. Conversion losses come off the pools; solar lost there counts against the solar saving.
+
+The sensors `cost_today` and `cost_expected` (booked plus the plan for the rest of today) show it, and the History tab shows it per day. Day totals are kept for good, quarters for 24 months; the past 30 days are filled once from the recorder's hourly statistics.
 
 In the code: `custom_components/zenmaster/solver/battery.py`, `custom_components/zenmaster/distribution.py`, `custom_components/zenmaster/zendure/solarflow.py`, `custom_components/zenmaster/device.py`, `custom_components/zenmaster/solver/heating.py`, `custom_components/zenmaster/solver/consumers/appliance.py`
