@@ -422,6 +422,64 @@
       "abort": {
         "reconfigure_successful": "Réglages enregistrés"
       }
+    },
+    "short_load": {
+      "entry_type": "Charge brève",
+      "initiate_flow": {
+        "user": "Ajouter une charge brève",
+        "reconfigure": "Reconfigurer la charge brève"
+      },
+      "step": {
+        "user": {
+          "title": "Ajouter une charge brève",
+          "description": "Saisissez le nom et les liaisons. Tout peut aussi être modifié plus tard dans le panneau ZenMaster.",
+          "data": {
+            "name": "Nom"
+          },
+          "data_description": {
+            "name": "Nom ; HA nomme l'appareil et ses entités d'après lui."
+          },
+          "sections": {
+            "link": {
+              "name": "Liaison",
+              "data": {
+                "power_entity": "Mesure de puissance"
+              },
+              "data_description": {
+                "power_entity": "Capteur de la puissance électrique ou du courant de cet appareil. Les ampères sont convertis en watts à l'aide de la phase."
+              }
+            }
+          }
+        },
+        "reconfigure": {
+          "title": "Reconfigurer la charge brève",
+          "description": "Ajustez les réglages. Le panneau affiche les mêmes champs.",
+          "data": {
+            "name": "Nom"
+          },
+          "data_description": {
+            "name": "Nom ; HA nomme l'appareil et ses entités d'après lui."
+          },
+          "sections": {
+            "link": {
+              "name": "Liaison",
+              "data": {
+                "power_entity": "Mesure de puissance"
+              },
+              "data_description": {
+                "power_entity": "Capteur de la puissance électrique ou du courant de cet appareil. Les ampères sont convertis en watts à l'aide de la phase."
+              }
+            }
+          }
+        }
+      },
+      "error": {
+        "name_exists": "Ce nom est déjà utilisé",
+        "name_required": "Saisissez un nom"
+      },
+      "abort": {
+        "reconfigure_successful": "Réglages enregistrés"
+      }
     }
   },
   "entity": {
@@ -990,7 +1048,8 @@
         "ev": "Borne de recharge",
         "heatpump": "Pompe à chaleur",
         "pool": "Piscine",
-        "washingmachine": "Lave-linge"
+        "washingmachine": "Lave-linge",
+        "short_load": "Charge brève"
       },
       "consumers": {
         "add": "Ajouter un consommateur",
@@ -1057,7 +1116,8 @@
         "house": "Pompe à chaleur",
         "pool": "Piscine",
         "pool_heat_pump": "Piscine",
-        "washingmachine": "Lave-linge"
+        "washingmachine": "Lave-linge",
+        "short_load": "Charge brève"
       },
       "settings": {
         "empty": "Aucun réglage dans le schéma.",

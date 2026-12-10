@@ -307,6 +307,60 @@
         "reconfigure_successful": "Settings saved"
       }
     },
+    "short_load": {
+      "entry_type": "Short load",
+      "initiate_flow": {
+        "user": "Add short load",
+        "reconfigure": "Reconfigure short load"
+      },
+      "step": {
+        "user": {
+          "title": "Add short load",
+          "description": "Enter the name and the links. Everything can also be changed later in the ZenMaster panel.",
+          "data": {
+            "name": "Name"
+          },
+          "data_description": {
+            "name": "Name; HA names the device and its entities after it."
+          },
+          "sections": {
+            "link": {
+              "name": "link",
+              "data": {
+                "power_entity": "power_entity"
+              },
+              "data_description": {}
+            }
+          }
+        },
+        "reconfigure": {
+          "title": "Reconfigure short load",
+          "description": "Adjust the settings. The panel shows the same fields.",
+          "data": {
+            "name": "Name"
+          },
+          "data_description": {
+            "name": "Name; HA names the device and its entities after it."
+          },
+          "sections": {
+            "link": {
+              "name": "link",
+              "data": {
+                "power_entity": "power_entity"
+              },
+              "data_description": {}
+            }
+          }
+        }
+      },
+      "error": {
+        "name_exists": "This name is already in use",
+        "name_required": "Enter a name"
+      },
+      "abort": {
+        "reconfigure_successful": "Settings saved"
+      }
+    },
     "pool_heat_pump": {
       "entry_type": "Pool (heat pump)",
       "initiate_flow": {

@@ -422,6 +422,64 @@
       "abort": {
         "reconfigure_successful": "Einstellungen gespeichert"
       }
+    },
+    "short_load": {
+      "entry_type": "Kurzer Verbraucher",
+      "initiate_flow": {
+        "user": "Kurzen Verbraucher hinzufügen",
+        "reconfigure": "Kurzen Verbraucher neu konfigurieren"
+      },
+      "step": {
+        "user": {
+          "title": "Kurzen Verbraucher hinzufügen",
+          "description": "Gib den Namen und die Verknüpfungen ein. Alles lässt sich später auch im ZenMaster-Panel ändern.",
+          "data": {
+            "name": "Name"
+          },
+          "data_description": {
+            "name": "Name; HA benennt das Gerät und seine Entitäten danach."
+          },
+          "sections": {
+            "link": {
+              "name": "Verknüpfung",
+              "data": {
+                "power_entity": "Leistungsmessung"
+              },
+              "data_description": {
+                "power_entity": "Sensor mit der elektrischen Leistung oder dem Strom dieses Geräts. Ampere wird über die Phase in Watt umgerechnet."
+              }
+            }
+          }
+        },
+        "reconfigure": {
+          "title": "Kurzen Verbraucher neu konfigurieren",
+          "description": "Passe die Einstellungen an. Das Panel zeigt dieselben Felder.",
+          "data": {
+            "name": "Name"
+          },
+          "data_description": {
+            "name": "Name; HA benennt das Gerät und seine Entitäten danach."
+          },
+          "sections": {
+            "link": {
+              "name": "Verknüpfung",
+              "data": {
+                "power_entity": "Leistungsmessung"
+              },
+              "data_description": {
+                "power_entity": "Sensor mit der elektrischen Leistung oder dem Strom dieses Geräts. Ampere wird über die Phase in Watt umgerechnet."
+              }
+            }
+          }
+        }
+      },
+      "error": {
+        "name_exists": "Dieser Name wird bereits verwendet",
+        "name_required": "Gib einen Namen ein"
+      },
+      "abort": {
+        "reconfigure_successful": "Einstellungen gespeichert"
+      }
     }
   },
   "entity": {
@@ -990,7 +1048,8 @@
         "ev": "Wallbox",
         "heatpump": "Wärmepumpe",
         "pool": "Pool",
-        "washingmachine": "Waschmaschine"
+        "washingmachine": "Waschmaschine",
+        "short_load": "Kurzer Verbraucher"
       },
       "consumers": {
         "add": "Verbraucher hinzufügen",
@@ -1057,7 +1116,8 @@
         "house": "Wärmepumpe",
         "pool": "Pool",
         "pool_heat_pump": "Pool",
-        "washingmachine": "Waschmaschine"
+        "washingmachine": "Waschmaschine",
+        "short_load": "Kurzer Verbraucher"
       },
       "settings": {
         "empty": "Keine Einstellungen im Schema.",
