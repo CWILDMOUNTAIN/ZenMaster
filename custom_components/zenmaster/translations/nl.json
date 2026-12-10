@@ -1175,6 +1175,7 @@
         "empty": "Geen Zendure-devices in de config.",
         "manual": "Handmatig",
         "max_grid": "Max net",
+        "by_solver": "solver",
         "mode": "Modus",
         "pair": "Koppelen",
         "tile_in": "In",

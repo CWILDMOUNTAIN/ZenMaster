@@ -1175,6 +1175,7 @@
         "empty": "Brak urządzeń Zendure w konfiguracji.",
         "manual": "Ręcznie",
         "max_grid": "Maks. sieć",
+        "by_solver": "solver",
         "mode": "Tryb",
         "pair": "Paruj",
         "tile_in": "Wej.",
