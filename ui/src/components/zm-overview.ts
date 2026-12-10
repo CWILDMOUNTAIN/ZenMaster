@@ -296,7 +296,7 @@ export class ZmOverview extends LitElement {
       <div class="row ${d.dim ? 'dim' : ''}">
         <div class="lbl">
           <div class="nm"><div class="n">${this._haName(d.name, d.eid, d.id)}</div><div class="m"><i style="background:${d.dot}"></i>${d.phase ? html`<span class="ph">${d.phase}</span>` : nothing}${d.model}</div></div>
-          <div class="w" style="color:${d.wattColor}">${d.net > 0 ? '+' : ''}${d.net}<span class="u"> W</span>${d.solar == null ? nothing : html`<div style="color:#f5a623">${Math.round(d.solar)}<span class="u"> W</span></div>`}</div>
+          <div class="w" style="color:${d.wattColor}">${d.net > 0 ? '+' : ''}${d.net}<span class="u"> W</span>${d.solar == null ? nothing : html`<div style="color:${d.solar ? '#f5a623' : 'var(--zm-text-dim)'}">${Math.round(d.solar)}<span class="u"> W</span></div>`}</div>
           <div class="bat">${d.hasPack ? html`<i style="width:${d.socPct}%"></i><b>${Math.round(d.socPct)}%</b>` : nothing}</div>
           ${this.view === 'plan' ? html`<div class="dpop">${this._devTiles(d)}</div>` : nothing}
         </div>

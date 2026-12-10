@@ -630,6 +630,112 @@
   },
   "config_panel": {
     "field": {
+      "fixed_price": {
+        "name": "Normaal tarief",
+        "description": "Prijs per kWh incl. belasting en btw buiten de daluren."
+      },
+      "fixed_offpeak_price": {
+        "name": "Daltarief",
+        "description": "Prijs per kWh in de daluren. Leeg: de hele dag normaal tarief."
+      },
+      "fixed_offpeak_hours": {
+        "name": "Daluren",
+        "description": "Bijvoorbeeld 23:00-07:00, meerdere gescheiden door een komma."
+      },
+      "fixed_feedin_price": {
+        "name": "Terugleververgoeding",
+        "description": "Prijs per kWh die je krijgt voor teruglevering. Leeg: niets."
+      },
+      "saldering": {
+        "name": "Salderen",
+        "description": "Teruglevering wordt verrekend tegen de inkoopprijs."
+      },
+      "import_markup": {
+        "name": "Inkoopopslag",
+        "description": "Opslag van de leverancier per kWh op de spotprijs. Leeg: de standaard van de leverancier."
+      },
+      "fixed_cost_per_day": {
+        "name": "Vaste kosten per dag",
+        "description": "Leeg: de standaard van de leverancier."
+      },
+      "grid_fee": {
+        "name": "Netkosten",
+        "description": "Netbeheerkosten per kWh. Leeg: de standaard van leverancier of land."
+      },
+      "offpeak_hours": {
+        "name": "Daluren",
+        "description": "De uren voor jouw adres, bijvoorbeeld 22:00-06:00. Leeg: de standaard van het land."
+      },
+      "offpeak_hours_summer": {
+        "name": "Daluren zomer",
+        "description": "April tot oktober, als ze afwijken. Leeg: dezelfde als hierboven."
+      },
+      "export_factor": {
+        "name": "Terugleverfactor",
+        "description": "Deel van de spotprijs dat je krijgt voor teruglevering."
+      },
+      "export_markup": {
+        "name": "Terugleveropslag",
+        "description": "Bedrag per kWh bij de terugleverprijs, negatief voor een kostenpost."
+      },
+      "email": {
+        "name": "E-mail",
+        "description": "Het e-mailadres van je account bij de leverancier."
+      },
+      "password": {
+        "name": "Wachtwoord",
+        "description": "Van je account bij de leverancier; alleen gebruikt om in te loggen, niet bewaard."
+      },
+      "access_token": {
+        "name": "Toegangstoken",
+        "description": "Het API-token uit je Tibber-account."
+      },
+      "client_id": {
+        "name": "Client-ID",
+        "description": "Uit je API-toegang bij Nomos."
+      },
+      "client_secret": {
+        "name": "Client-secret",
+        "description": "Uit je API-toegang bij Nomos."
+      },
+      "otp": {
+        "name": "Code",
+        "description": "De code die je per e-mail kreeg."
+      },
+      "p1_device": {
+        "name": "P1-meter",
+        "description": "Het apparaat met de vermogenssensoren van je P1-meter. Zonder deze staat de regeling uit."
+      },
+      "ip": {
+        "name": "IP-adres",
+        "description": "Van het apparaat in je netwerk."
+      },
+      "port": {
+        "name": "Poort",
+        "description": "Leeg: de standaardpoort."
+      },
+      "sn": {
+        "name": "Serienummer"
+      },
+      "product": {
+        "name": "Model"
+      },
+      "kwh": {
+        "name": "Capaciteit",
+        "description": "Bruikbare capaciteit van de accu."
+      },
+      "pwr_max": {
+        "name": "Maximaal vermogen",
+        "description": "Laad- en ontlaadvermogen."
+      },
+      "blemac": {
+        "name": "Bluetooth-adres",
+        "description": "Wordt automatisch gevonden."
+      },
+      "off_grid_device": {
+        "name": "Off-grid verbruiker",
+        "description": "De verbruiker op het off-grid stopcontact van dit apparaat."
+      },
       "allow_control": {
         "name": "Sturing toestaan",
         "description": "ZenMaster mag dit apparaat sturen; uit meet het apparaat alleen en blijft buiten de vloot. Bij Deye en Marstek is de sturing nog experimenteel: nog niet op echte hardware bevestigd."
