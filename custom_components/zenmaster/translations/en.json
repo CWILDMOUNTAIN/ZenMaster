@@ -1175,6 +1175,7 @@
         "empty": "No Zendure devices in the config.",
         "manual": "Manual",
         "max_grid": "Max grid",
+        "by_solver": "solver",
         "mode": "Mode",
         "pair": "Pair",
         "tile_in": "In",

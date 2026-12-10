@@ -1175,6 +1175,7 @@
         "empty": "Keine Zendure-Geräte in der Konfiguration.",
         "manual": "Manuell",
         "max_grid": "Max. Netz",
+        "by_solver": "Solver",
         "mode": "Modus",
         "pair": "Koppeln",
         "tile_in": "Ein",

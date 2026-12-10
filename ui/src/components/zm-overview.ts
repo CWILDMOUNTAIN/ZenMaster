@@ -401,11 +401,14 @@ export class ZmOverview extends LitElement {
     };
     // with play on the fields that write to the real installation are off
     const on = this._playOn;
+    // with optimize on the solver sets the mode each quarter: the select is off and its name says so
+    const opt = this.hass?.states?.[e.optimize]?.state === 'on';
+    const modeName = (o: string) => opt ? `⚙ ${this.hass?.formatEntityState?.(mode, o) ?? o} · ${t('ui.devices.by_solver', 'solver')}` : this.hass?.formatEntityState?.(mode, o) ?? o;
     return html`
       <div class="ctl ${inline ? 'inline' : ''}">
         <div class="h"><span class="i"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"></path></svg></span>${t('ui.devices.controls', 'Controls')}${this.view === 'plan' ? this._playCtl() : nothing}<span class="s">${this.version ? `v${this.version}` : t('ui.devices.steering', 'sturing')}</span></div>
         <div class="grid ${on ? 'off' : ''}">
-          <label class="fld"><span>${t('ui.devices.mode', 'Modus')}</span><div class="box"><select .value=${live(this._pendingMode ?? mode?.state ?? '')} ?disabled=${!mode || on} @change=${pick}>${(mode?.attributes?.options ?? []).map((o: string) => html`<option value=${o} ?selected=${o === mode.state}>${this.hass?.formatEntityState?.(mode, o) ?? o}</option>`)}</select></div></label>
+          <label class="fld"><span>${t('ui.devices.mode', 'Modus')}</span><div class="box"><select .value=${live(this._pendingMode ?? mode?.state ?? '')} ?disabled=${!mode || on || opt} @change=${pick}>${(mode?.attributes?.options ?? []).map((o: string) => html`<option value=${o} ?selected=${o === mode.state}>${modeName(o)}</option>`)}</select></div></label>
           <label class="fld"><span>${t('ui.devices.manual', 'Handmatig')}</span><div class="box"><input type="number" .value=${String(mp?.state ?? '')} ?disabled=${!mp || on} @change=${setNum(e.manual_power)} /><em>W</em></div></label>
           <label class="fld"><span>${t('ui.devices.max_grid', 'Max net')}</span><div class="box"><input type="number" .value=${String(e.max_kw ?? '')} ?disabled=${on} @change=${(ev: Event) => this._saveMaxKw(Number((ev.target as HTMLInputElement).value))} /><em>kW</em></div></label>
           <label class="fld"><span>${t('ui.devices.correction', 'Correctie')}</span><div class="box"><input type="number" .value=${String(sc?.state ?? '')} ?disabled=${!sc || on} @change=${setNum(e.setpoint_correction)} /><em>W</em></div></label>
