@@ -261,6 +261,10 @@ export class ZmApp extends LitElement {
         .tab svg { width: 27px; height: 27px; }
         .tabbody { border-top: 1px solid var(--zm-border); border-radius: 20px; padding: 12px; }
         .kpis { margin-left: 0; flex-wrap: wrap; }
+        /* the optimize button on the logo's line, right, as large as the logo; the tiles on a line of their own below */
+        .opts { order: 1; margin-left: auto; }
+        .opt { width: 36px; height: 36px; }
+        .kpis { order: 2; flex-basis: 100%; }
       }
     `,
   ];

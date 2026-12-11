@@ -81,7 +81,12 @@ export class ZmOverview extends LitElement {
 
   willUpdate(changed: Map<string, unknown>) {
     // a new option object resets the chart and drops its tooltip; hass changes several times a second; with play on the chart draws the scenario instead of the real plan
-    if (changed.has('d') || changed.has('_dayD') || changed.has('_day') || changed.has('theme') || changed.has('_narrow') || changed.has('play') || changed.has('playing')) this._option = this._shown ? flowOption(this._pd ?? this._shown, chartColors(this.theme), this._lbl) : null;
+    if (changed.has('d') || changed.has('_dayD') || changed.has('_day') || changed.has('theme') || changed.has('_narrow') || changed.has('play') || changed.has('playing')) {
+      const o: any = this._shown ? flowOption(this._pd ?? this._shown, chartColors(this.theme), this._lbl) : null;
+      // on the phone a smaller tooltip that stays inside the chart, which the sideways scroll would clip
+      if (o && this._narrow) o.tooltip = { ...o.tooltip, confine: true, padding: 6, textStyle: { ...o.tooltip.textStyle, fontSize: 11 } };
+      this._option = o;
+    }
     // the connection's phases follow the config
     if (changed.has('config')) this._onePhase = String((Object.values(byKind(this.config, 'Distribution'))[0] as any)?.phases) === '1';
   }
