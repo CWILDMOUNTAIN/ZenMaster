@@ -96,12 +96,16 @@
                 "charge_power_entity": "Laadvermogen instellen",
                 "soc_entity": "Laadtoestand",
                 "connected_entity": "Aangesloten",
+                "car_connected_entity": "Auto meldt aangesloten",
+                "pause_switch": "Pauzeschakelaar",
                 "power_entity": "Vermogensmeting"
               },
               "data_description": {
                 "charge_power_entity": "Number-entiteit waarmee het laadvermogen van de lader wordt gezet.",
-                "soc_entity": "Sensor met de laadtoestand van de auto in procenten.",
+                "soc_entity": "Sensor met de laadtoestand van de auto in procenten. Leeg: de auto laadt tot hij vol is.",
                 "connected_entity": "Binary sensor die aangeeft of de kabel is aangesloten.",
+                "car_connected_entity": "Binary sensor van de auto zelf die aangeeft dat hij aan deze lader hangt. Bij meer auto's aan één lader bepaalt hij welke auto laadt; hij telt ook als de lader zijn kabel niet meldt.",
+                "pause_switch": "Schakelaar die het laden pauzeert; aan is pauze. Leeg betekent dat de lader stopt op een laadvermogen van 0.",
                 "power_entity": "Sensor met het elektrische vermogen of de stroom van dit apparaat. Ampere wordt met de fase naar watt omgerekend."
               }
             }
@@ -123,12 +127,16 @@
                 "charge_power_entity": "Laadvermogen instellen",
                 "soc_entity": "Laadtoestand",
                 "connected_entity": "Aangesloten",
+                "car_connected_entity": "Auto meldt aangesloten",
+                "pause_switch": "Pauzeschakelaar",
                 "power_entity": "Vermogensmeting"
               },
               "data_description": {
                 "charge_power_entity": "Number-entiteit waarmee het laadvermogen van de lader wordt gezet.",
-                "soc_entity": "Sensor met de laadtoestand van de auto in procenten.",
+                "soc_entity": "Sensor met de laadtoestand van de auto in procenten. Leeg: de auto laadt tot hij vol is.",
                 "connected_entity": "Binary sensor die aangeeft of de kabel is aangesloten.",
+                "car_connected_entity": "Binary sensor van de auto zelf die aangeeft dat hij aan deze lader hangt. Bij meer auto's aan één lader bepaalt hij welke auto laadt; hij telt ook als de lader zijn kabel niet meldt.",
+                "pause_switch": "Schakelaar die het laden pauzeert; aan is pauze. Leeg betekent dat de lader stopt op een laadvermogen van 0.",
                 "power_entity": "Sensor met het elektrische vermogen of de stroom van dit apparaat. Ampere wordt met de fase naar watt omgerekend."
               }
             }
@@ -888,11 +896,19 @@
       },
       "soc_entity": {
         "name": "Laadtoestand",
-        "description": "Sensor met de laadtoestand van de auto in procenten."
+        "description": "Sensor met de laadtoestand van de auto in procenten. Leeg: de auto laadt tot hij vol is."
       },
       "connected_entity": {
         "name": "Aangesloten",
         "description": "Binary sensor die aangeeft of de kabel is aangesloten."
+      },
+      "car_connected_entity": {
+        "name": "Auto meldt aangesloten",
+        "description": "Binary sensor van de auto zelf die aangeeft dat hij aan deze lader hangt. Bij meer auto's aan één lader bepaalt hij welke auto laadt; hij telt ook als de lader zijn kabel niet meldt."
+      },
+      "pause_switch": {
+        "name": "Pauzeschakelaar",
+        "description": "Schakelaar die het laden pauzeert; aan is pauze. Leeg betekent dat de lader stopt op een laadvermogen van 0."
       },
       "departure_time": {
         "name": "Vertrektijd",

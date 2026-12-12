@@ -85,7 +85,19 @@ Positive when the plan moved the cycle to a cheaper moment, negative when it did
 
 The mode holds for one session: when the cable is unplugged it goes back to Price.
 
-The energy to charge is `(target % - current state of charge) x battery capacity`. The target is the departure target (capped by the maximum state of charge) in Ready by, and the maximum state of charge in the other modes. The plan covers the quarters until the departure time, or one day when no departure time is set.
+A quarter without a plan stops the charger: ZenMaster writes a charge power of 0. A charger that refuses 0 gets a pause switch (`pause_switch`, on is paused): ZenMaster then turns that switch on instead, and off again before the next planned quarter.
+
+The energy to charge is `(target % - current state of charge) x battery capacity`. A car without a state of charge sensor counts as empty: it is planned to the target and stops by itself when it is full. The target is the departure target (capped by the maximum state of charge) in Ready by, and the maximum state of charge in the other modes. The plan covers the quarters until the departure time, or one day when no departure time is set.
+
+### Which car is on the cable
+
+The plan only runs while the cable is connected. The charger tells that with its `connected_entity`; a car can tell it itself with `car_connected_entity`.
+
+- The charger says the cable is out: nothing is planned.
+- The charger says nothing (unknown or unavailable): a car that reports itself counts as connected.
+- Two EVs with the same charge power entity share one charger. Of the cars that report themselves the one with the lowest state of charge is on the cable; when none reports, the lowest of all. A car without a state of charge counts as empty.
+
+Only the car on the cable is planned and writes to the charger.
 
 The solar surplus per quarter is the solar forecast minus the planned house load on the three phases, never below zero.
 

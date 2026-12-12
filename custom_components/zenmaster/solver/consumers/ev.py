@@ -26,9 +26,11 @@ class ElectricVehicle(SolverEntry, ConsumerDevice):
     CONFIG = [
         *HEAD,
         ConfigField("charge_power_entity", {"entity": {}}, cast=str, section_key="link"),
-        ConfigField("soc_entity", {"entity": {}}, cast=str, section_key="link"),
+        ConfigField("soc_entity", {"entity": {}}, cast=str, required=False, section_key="link"),
         ConfigField("connected_entity", {"entity": {}}, cast=str, section_key="link"),
+        ConfigField("car_connected_entity", {"entity": {}}, cast=str, required=False, section_key="link"),
         ConfigField("power_entity", {"entity": {}}, cast=str, required=False, section_key="link"),
+        ConfigField("pause_switch", {"entity": {"domain": "switch"}}, cast=str, required=False, section_key="link"),
         MANAGE,
         ConfigField("departure_time", {"time": {}}, section_key="behaviour"),
         ConfigField("ev_charge_mode", {"select": {"options": [{"value": "1", "label": "Maximum"}, {"value": "2", "label": "Ready by"}, {"value": "3", "label": "Price"}, {"value": "4", "label": "Solar"}, {"value": "5", "label": "V2H"}]}}, section_key="behaviour"),
@@ -47,8 +49,11 @@ class ElectricVehicle(SolverEntry, ConsumerDevice):
         self.charge_power_entity = ""
         self.soc_entity = ""
         self.connected_entity = ""
+        self.car_connected_entity = ""
+        self.pause_switch = ""
         self.current_soc = 0.0
         self.connected = False  # the cable: read from HA each run, set from outside for a solver without HA
+        self._cars: list = [self]  # the cars on this charger, this one included
         self.capacity_kwh = 0.0
         self.max_power_kw = 0.0
         self.min_power_kw = 4.2  # the wallbox cannot charge below this power (kW)
@@ -70,6 +75,12 @@ class ElectricVehicle(SolverEntry, ConsumerDevice):
     def _write(self, kw: float):
         # the charge power in the charger's own unit (W, kW or A per phase), from the entity's unit and the car's phase
         self._written_kw = kw
+        # a charger with a pause switch stops on that switch, since it refuses a power of 0; resuming only touches a paused charger
+        if self.pause_switch and (kw <= 0 or ((s := self.hass.states.get(self.pause_switch)) is not None and s.state == "on")):
+            switch = self.hass.services.async_call("homeassistant", "turn_on" if kw <= 0 else "turn_off", {"entity_id": self.pause_switch}, blocking=False)
+            if kw <= 0:
+                return switch
+            self.hass.async_create_task(switch)
         factor = watt_factor(self.hass.states.get(self.charge_power_entity), self.phase)
         return self.hass.services.async_call(self.charge_power_entity.split(".")[0], "set_value", {"entity_id": self.charge_power_entity, "value": round(1000 * kw / factor, 2)}, blocking=False)
 
@@ -81,12 +92,12 @@ class ElectricVehicle(SolverEntry, ConsumerDevice):
     def entry_config(self, lp: LpSolver):
         self.ev_charge_mode = ChargeMode(self.ev_charge_mode)  # accept the plain int value coming from the config
         self.ev_power = lp.data(self.id + "_power", "kW")
-        lp.track(self.soc_entity, lambda v: setattr(self, "current_soc", v / 100.0))  # HA reports %, we hold a 0-1 fraction
+        lp.track(self.soc_entity, lambda v: setattr(self, "current_soc", v / 100.0))  # HA reports %, we hold a 0-1 fraction; without a sensor the car counts as empty
         # Solar follows the live surplus of the distribution within the quarter
         if (distribution := lp.globals.get("price_device")) is not None:
             lp.track(distribution.entities["surplus"].entity_id, self.on_surplus)
         # the charger back after its restart gets the plan of this quarter at once
-        lp.track(self.charge_power_entity, lambda _state: self.hass.async_create_task(self._write(self.ev_power.data[12])), back=True)
+        lp.track(self.charge_power_entity, lambda _state: self.hass.async_create_task(self.apply_power()), back=True)
 
     def on_surplus(self, watts: float) -> None:
         # Solar in a planned quarter: every 30 s the car takes its draw plus the mean surplus of those 30 s, at least min_power_kw
@@ -100,28 +111,39 @@ class ElectricVehicle(SolverEntry, ConsumerDevice):
         self.hass.async_create_task(self._write(max(self.min_power_kw, min(self.max_power_kw, self._written_kw + mean / 1000))))
 
     async def apply_power(self) -> None:
-        # the planned charge power for this quarter
-        if not self.charge_power_entity or self.hass is None:
+        # the planned charge power for this quarter; a car that shares its charger leaves it alone while another car is on the cable
+        if not self.charge_power_entity or self.hass is None or (not self.connected and any(c.connected for c in self._cars)):
             return
         await self._write(self.ev_power.data[12])
 
     async def entry_prerun(self, lp: LpSolver, now: datetime) -> None:
         # the plan of this quarter starts empty
         self.ev_power.data[12:] = 0.0
-        # the cable as the entity shows it now: no copy that can miss a change; without HA the value it was given
+        # the cable as the entities show it now: no copy that can miss a change; without HA the value it was given
         if lp.hass is not None:
-            self.connected = (s := lp.hass.states.get(self.connected_entity)) is not None and s.state == "on"
+            self.connected = self.on_cable(lp)
         if self.connected:
             self.plan(lp, now)
         # the status from the plan: charging this quarter, later, at its target, or nothing to do
         self.status = (EntryStatus.running if self.ev_power.data[12] > 0 else EntryStatus.planned if self.ev_power.data[12:].any()
             else EntryStatus.ready if self.connected and self.current_soc >= self.charge_target / 100 else EntryStatus.none)
 
+    def on_cable(self, lp: LpSolver) -> bool:
+        # the cars on this charger: every EV with the same charge power entity, this one included
+        self._cars = [c for c in lp.globals.get("consumers") or [self] if isinstance(c, ElectricVehicle) and c.charge_power_entity == self.charge_power_entity]
+        state = lambda entity: s.state if (s := lp.hass.states.get(entity)) is not None else None
+        # the cars that report themselves; a charger that says the cable is out decides alone, one that says nothing leaves it to the cars
+        told = [c for c in self._cars if state(c.car_connected_entity) == "on"]
+        if (charger := state(self.connected_entity)) == "off" or not (told or charger == "on"):
+            return False
+        # of the cars that report, or of all when none does, the emptiest is on the cable
+        return min(told or self._cars, key=lambda c: c.current_soc) is self
+
     async def entry_apply(self, lp: LpSolver) -> None:
         # a mode holds for one session: back to the default once the cable is out
         if not self.connected:
             self.entity_update("ev_charge_mode", ChargeMode.price)
-        # every quarter the charger gets the plan of this quarter, also 0 when there is nothing to charge
+        # every quarter the charger gets the plan of this quarter, also 0 (or its pause) when there is nothing to charge
         await self.apply_power()
 
     def plan(self, lp: LpSolver, now: datetime) -> None:
