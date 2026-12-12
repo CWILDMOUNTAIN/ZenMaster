@@ -23,6 +23,7 @@ AC_IN = 0.84  # of what a pack takes in over AC, this much comes back out
 DC_IN = 0.95  # of what a pack takes in from its own panels, this much comes back out
 WEAR_EUR = 0.03  # wear per kWh discharged, for a pack with the fleet's average wear
 CALIBRATE_EUR = 0.02  # discount per kWh in the pack at the end of the plan, for every day calibrate() counts
+PROBE_KW = 0.04  # 0.01 kWh of make-believe sun in every quarter with daylight: whether the plan stores it or sells it says what real surplus should do
 
 
 class BatteryUnit:
@@ -43,7 +44,8 @@ class BatteryUnit:
         self.dc_in = lp.column(hi=0.0, dest=lp.data(f"{key}_solar_in", "kW", name=name))
         self.dc_out = lp.column(hi=0.0, tags=("supply",), dest=lp.data(f"{key}_solar_out", "kW", name=name))
         self.soc = lp.column(lo=0.0, hi=1.0, dest=lp.data(f"{key}_soc", "0-1", name=name))
-        self.rebuild = lp.row_delta(lambda t1, t2: self.soc[t1] - self.soc[t2] - self.gain * (ac_in * self.charge[t2] + DC_IN * self.dc_in[t2]) + self.gain * self.discharge[t2], const=0.0, label=("soc", key, lambda: 1 / self.cap if self.cap else 0.0, "EUR/kWh"))
+        self.probe = lp.column(hi=0.0)  # the probe's share this pack stores, over AC like a charge
+        self.rebuild = lp.row_delta(lambda t1, t2: self.soc[t1] - self.soc[t2] - self.gain * (ac_in * (self.charge[t2] + self.probe[t2]) + DC_IN * self.dc_in[t2]) + self.gain * self.discharge[t2], const=0.0, label=("soc", key, lambda: 1 / self.cap if self.cap else 0.0, "EUR/kWh"))
         # its own panels either fill the pack or leave through its inverter, which also carries the discharge
         lp.row_quarter({self.dc_in: 1.0, self.dc_out: 1.0}, hi=lambda t: self.solar[t], label=("own_solar", key, 4.0, "EUR/kWh"))
         lp.row_quarter({self.discharge: 1.0, self.dc_out: 1.0}, hi=lambda t: self.out_max, label=("inverter", key, 4.0, "EUR/kWh"))
@@ -60,7 +62,7 @@ class BatteryUnit:
         # out of the plan: nothing flows and the SoC stays put
         if not self.cap:
             self.out_max = 0.0
-            for col in (self.charge, self.discharge, self.dc_in, self.dc_out):
+            for col in (self.charge, self.discharge, self.dc_in, self.dc_out, self.probe):
                 col.upper[0:h] = 0.0
             self.soc.lower[0:h] = self.soc.upper[0:h] = 0.0
             return
@@ -68,10 +70,10 @@ class BatteryUnit:
         # its own limits, the last flow slot pinned to 0 because it is not SoC-coupled
         self.out_max = abs(x.power_profile[False].power) / 1000.0
         self.in_max = abs(x.power_profile[True].power) / 1000.0
-        self.charge.upper[0:h] = self.in_max
+        self.charge.upper[0:h] = self.probe.upper[0:h] = self.in_max
         self.discharge.upper[0:h] = self.out_max
         self.dc_in.upper[0:h] = self.dc_out.upper[0:h] = self.solar
-        self.charge.upper[h - 1] = self.discharge.upper[h - 1] = self.dc_in.upper[h - 1] = 0.0
+        self.charge.upper[h - 1] = self.discharge.upper[h - 1] = self.dc_in.upper[h - 1] = self.probe.upper[h - 1] = 0.0
 
         # SoC slot 0 = its live level; a pack above its window only has to stop charging, it need not dump the excess
         start = max(0.0, x.kwh * (x.soc - x.soc_min) / 100 / self.cap)  # a reading under soc_min never forces a charge
@@ -141,6 +143,13 @@ class DistributionEntry(SolverEntry):
         self._bat_soc = lp.data("bat_soc", "0-1")
         lp.row_quarter({self._bat_charge: 1.0, **{u.charge: -1.0 for u in self._units}, **{u.dc_in: -1.0 for u in self._units}}, lo=0.0, hi=0.0)
         lp.row_quarter({self._bat_discharge: 1.0, **{u.discharge: -1.0 for u in self._units}}, lo=0.0, hi=0.0)
+
+        # the probe: in every quarter with daylight 0.01 kWh that has to go into a pack or to the grid, outside the house balance and the export cap (Jan, 2026-12-12)
+        self._probe = np.zeros(lp.horizon)
+        self._probe_store = lp.column(dest=lp.data("probe_store", "kW"))
+        self._probe_sell = lp.column()
+        lp.row_quarter({self._probe_store: 1.0, **{u.probe: -1.0 for u in self._units}}, lo=0.0, hi=0.0)
+        lp.row_quarter({self._probe_store: 1.0, self._probe_sell: 1.0}, lo=lambda t: self._probe[t], hi=lambda t: self._probe[t])
 
         # the regulatory cap on what the fleet delivers to the house (Germany: 800 W), in the plan as in the live setpoint
         # a consumer on a battery's off-grid socket is not fed into the house, so what it draws comes on top of the cap; the other batteries keep to the cap
@@ -222,6 +231,9 @@ class DistributionEntry(SolverEntry):
         self.grid_buy.costs[:] = lp.price_buy.data[12:12 + h] * 0.25
         self.grid_sell.costs[:] = -lp.price_sell.data[12:12 + h] * 0.25
         self.grid_buy.upper[:] = self.grid_sell.upper[:] = d.max_kw
+        self._probe_sell.costs[:] = self.grid_sell.costs
+        sun = getattr(lp, "sun", None)  # the global irradiance of the forecast, above zero by day also under clouds
+        self._probe[:] = np.where(sun.data[12:12 + h] > 0, PROBE_KW, 0.0) if sun is not None else 0.0
 
         # every battery on its own: the loss of the round trip sits in its SoC (AC_IN, DC_IN), its wear in what discharging costs
         meters = lp.globals.get("solar_meters", {})
@@ -251,12 +263,16 @@ class DistributionEntry(SolverEntry):
             return DistributionMode.OFF
         # the AC side, as the setpoints count it: a pack filling from its own panels leaves the house surplus to the plan
         net = sum(u.charge.dest.data[12] - u.discharge.dest.data[12] for u in self._units)  # >0 charge, <0 discharge
+        # the plan stores the probe: real surplus now belongs in the packs as well
+        stores = self._probe_store.dest.data[12] > PROBE_KW / 2
         if net > EPS_KW:
             return DistributionMode.INDIVIDUAL if self.grid_buy.dest.data[12] > EPS_KW else DistributionMode.SMART_CHARGING
         if net < -EPS_KW:
             # export off: the batteries follow the meter, so a lower house load than planned never goes to the grid
-            return DistributionMode.INDIVIDUAL if self.grid_sell.dest.data[12] > EPS_KW and self.distribution.allow_export else DistributionMode.SMART_DISCHARGING
-        return DistributionMode.OFF
+            if self.grid_sell.dest.data[12] > EPS_KW and self.distribution.allow_export:
+                return DistributionMode.INDIVIDUAL
+            return DistributionMode.SMART if stores else DistributionMode.SMART_DISCHARGING
+        return DistributionMode.SMART_CHARGING if stores else DistributionMode.OFF
 
     def _apply_plan_mode(self) -> None:
         # plan OFF only sets the mode: the P1 tick holds every battery at 0 W while optimize is on
