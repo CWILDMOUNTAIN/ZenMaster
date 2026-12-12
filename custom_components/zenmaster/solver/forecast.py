@@ -50,6 +50,7 @@ class Forecast(SolverEntry):
         self.solar_panels = [SolarPanel(name=p.get("name", ""), power_entity=p.get("power_entity", ""), derate_entity=p.get("derate_entity", "")) for p in config.get("solar_panels", [])]
         self._poa = {}  # power_entity -> (a: np.ndarray[96] direct coeff per quarter, C: float diffuse coeff)
         self._last_cal = None  # date of the last calibration
+        self._cal_quarter = None  # the quarter of the last calibration attempt
         self._planned = False  # the last run gave a plan; entry_apply holds the panels back on it
         self._held = False  # the panels are held back right now
         self._kwh: dict[int, float] = {}  # the house load counter at the first run of the last quarters, by slot
@@ -80,8 +81,10 @@ class Forecast(SolverEntry):
             self.solar_lp.upper[:] = self.solar.data[12:12 + lp.horizon] - sum(self.meters.values())
             return
         # Recalibrate the POA once a day; blocking on cold start (first solve needs it), background after.
+        # at most one attempt per quarter: a failed fetch, at a restart for example, retries the next quarter instead of tomorrow
         today = now.astimezone(timezone.utc).date()
-        if today != self._last_cal:
+        if today != self._last_cal and (quarter := int(now.timestamp()) // 900) != self._cal_quarter:
+            self._cal_quarter = quarter
             if self._poa and self.hass is not None:
                 self.hass.async_create_task(self.calibrate(now))
             else:
@@ -192,10 +195,11 @@ class Forecast(SolverEntry):
 
     async def calibrate(self, now):
         # Called daily: learn the POA per production meter from the last 10 days, without the quarters its inverter was held back. No history -> meter dropped.
-        self._last_cal = now.astimezone(timezone.utc).date()  # marked up-front: a failed fetch retries tomorrow, not every tick
         irr = await self._hist_irr(now)
         if not irr:
             return
+        # the day counts once the irradiance came in; until then entry_prerun retries once per quarter
+        self._last_cal = now.astimezone(timezone.utc).date()
         poa = {}
         for meter, derate in {p.power_entity: p.derate_entity for p in self.solar_panels if p.power_entity}.items():
             power, held = await self._hist_power(meter, now), await self._hist_held(derate, now)

@@ -99,6 +99,36 @@ def test_a_quarter_without_a_measurement_keeps_the_factor_of_the_previous_fit() 
     assert second[0][48] == pytest.approx(2.0) and second[0][49] == pytest.approx(3.0)
 
 
+def test_a_failed_calibration_retries_the_next_quarter(monkeypatch) -> None:
+    # the irradiance history fails at the restart: a solve later in that quarter does not try again, the next quarter does and learns the panels
+    calls = []
+
+    async def irr(now):
+        calls.append(now)
+        return {} if len(calls) == 1 else {(NOW.date(), 48): (500.0, 100.0)}
+
+    async def power(meter, now):
+        return {}
+
+    async def held(entity, now):
+        return set()
+
+    async def save(hass, params):
+        pass
+
+    def offline(*a, **k):
+        raise module.aiohttp.ClientError("offline")
+
+    monkeypatch.setattr(module, "async_get_clientsession", lambda hass: SimpleNamespace(get=offline))
+    f = Forecast()
+    f.hass, f.solar_panels, f.meters, f._meteo_quarter, f.save_params = SimpleNamespace(), [SolarPanel("Dak", "sensor.pv")], {}, 0, save
+    f._hist_irr, f._hist_power, f._hist_held = irr, power, held
+    lp = SimpleNamespace(horizon=8, globals={})
+    for minutes in (0, 5, 15):
+        asyncio.run(f.entry_prerun(lp, NOW + timedelta(minutes=minutes)))
+    assert len(calls) == 2 and f._last_cal == NOW.date()
+
+
 def test_a_failed_meteo_fetch_plans_on_the_last_forecast(monkeypatch) -> None:
     # Open-Meteo answers once, then gives a 503: the next quarter plans on the payload that came in, not on a week without sun
     payload = {"minutely_15": {"time": [(NOW + timedelta(minutes=15 * i)).strftime("%Y-%m-%dT%H:%M") for i in range(672)], "direct_normal_irradiance": [500.0] * 672,
