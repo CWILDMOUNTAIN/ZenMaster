@@ -589,6 +589,9 @@
       "max_power": {
         "name": "Moc elektryczna"
       },
+      "min_power": {
+        "name": "Moc minimalna"
+      },
       "volume": {
         "name": "Objętość"
       },
@@ -843,6 +846,10 @@
       "max_power": {
         "name": "Moc elektryczna",
         "description": "Maksymalna moc elektryczna w kW, którą solver może zaplanować."
+      },
+      "min_power": {
+        "name": "Moc minimalna",
+        "description": "Moc elektryczna w kW, od której pracuje pompa ciepła."
       },
       "volume": {
         "name": "Objętość",

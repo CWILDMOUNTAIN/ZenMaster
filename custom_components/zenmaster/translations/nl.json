@@ -589,6 +589,9 @@
       "max_power": {
         "name": "Elektrisch vermogen"
       },
+      "min_power": {
+        "name": "Minimaal vermogen"
+      },
       "volume": {
         "name": "Inhoud"
       },
@@ -843,6 +846,10 @@
       "max_power": {
         "name": "Elektrisch vermogen",
         "description": "Maximaal elektrisch vermogen in kW dat de solver mag inplannen."
+      },
+      "min_power": {
+        "name": "Minimaal vermogen",
+        "description": "Het elektrisch vermogen in kW waar de warmtepomp vanaf draait."
       },
       "volume": {
         "name": "Inhoud",

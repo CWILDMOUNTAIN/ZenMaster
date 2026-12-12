@@ -589,6 +589,9 @@
       "max_power": {
         "name": "Puissance électrique"
       },
+      "min_power": {
+        "name": "Puissance minimale"
+      },
       "volume": {
         "name": "Volume"
       },
@@ -843,6 +846,10 @@
       "max_power": {
         "name": "Puissance électrique",
         "description": "Puissance électrique maximale en kW que le solveur peut planifier."
+      },
+      "min_power": {
+        "name": "Puissance minimale",
+        "description": "La puissance électrique en kW à partir de laquelle la pompe à chaleur fonctionne."
       },
       "volume": {
         "name": "Volume",

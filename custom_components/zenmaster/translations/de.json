@@ -589,6 +589,9 @@
       "max_power": {
         "name": "Elektrische Leistung"
       },
+      "min_power": {
+        "name": "Mindestleistung"
+      },
       "volume": {
         "name": "Volumen"
       },
@@ -843,6 +846,10 @@
       "max_power": {
         "name": "Elektrische Leistung",
         "description": "Maximale elektrische Leistung in kW, die der Solver einplanen darf."
+      },
+      "min_power": {
+        "name": "Mindestleistung",
+        "description": "Die elektrische Leistung in kW, ab der die Wärmepumpe läuft."
       },
       "volume": {
         "name": "Volumen",
