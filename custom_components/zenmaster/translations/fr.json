@@ -96,12 +96,16 @@
                 "charge_power_entity": "Réglage de la puissance de charge",
                 "soc_entity": "État de charge",
                 "connected_entity": "Branché",
+                "car_connected_entity": "La voiture signale le branchement",
+                "pause_switch": "Interrupteur de pause",
                 "power_entity": "Mesure de puissance"
               },
               "data_description": {
                 "charge_power_entity": "Entité number qui règle la puissance de la borne.",
-                "soc_entity": "Capteur de l'état de charge de la voiture en pourcentage.",
+                "soc_entity": "Capteur de l'état de charge de la voiture en pourcentage. Vide : la voiture charge jusqu'à ce qu'elle soit pleine.",
                 "connected_entity": "Capteur binaire qui indique si le câble est branché.",
+                "car_connected_entity": "Capteur binaire de la voiture elle-même indiquant qu'elle est sur ce chargeur. Avec plusieurs voitures sur un chargeur, il détermine laquelle charge ; il compte aussi lorsque le chargeur ne signale pas son câble.",
+                "pause_switch": "Interrupteur qui met la charge en pause ; activé signifie en pause. Vide signifie que le chargeur s'arrête sur une puissance de charge de 0.",
                 "power_entity": "Capteur de la puissance électrique ou du courant de cet appareil. Les ampères sont convertis en watts à l'aide de la phase."
               }
             }
@@ -123,12 +127,16 @@
                 "charge_power_entity": "Réglage de la puissance de charge",
                 "soc_entity": "État de charge",
                 "connected_entity": "Branché",
+                "car_connected_entity": "La voiture signale le branchement",
+                "pause_switch": "Interrupteur de pause",
                 "power_entity": "Mesure de puissance"
               },
               "data_description": {
                 "charge_power_entity": "Entité number qui règle la puissance de la borne.",
-                "soc_entity": "Capteur de l'état de charge de la voiture en pourcentage.",
+                "soc_entity": "Capteur de l'état de charge de la voiture en pourcentage. Vide : la voiture charge jusqu'à ce qu'elle soit pleine.",
                 "connected_entity": "Capteur binaire qui indique si le câble est branché.",
+                "car_connected_entity": "Capteur binaire de la voiture elle-même indiquant qu'elle est sur ce chargeur. Avec plusieurs voitures sur un chargeur, il détermine laquelle charge ; il compte aussi lorsque le chargeur ne signale pas son câble.",
+                "pause_switch": "Interrupteur qui met la charge en pause ; activé signifie en pause. Vide signifie que le chargeur s'arrête sur une puissance de charge de 0.",
                 "power_entity": "Capteur de la puissance électrique ou du courant de cet appareil. Les ampères sont convertis en watts à l'aide de la phase."
               }
             }
@@ -888,11 +896,19 @@
       },
       "soc_entity": {
         "name": "État de charge",
-        "description": "Capteur de l'état de charge de la voiture en pourcentage."
+        "description": "Capteur de l'état de charge de la voiture en pourcentage. Vide : la voiture charge jusqu'à ce qu'elle soit pleine."
       },
       "connected_entity": {
         "name": "Branché",
         "description": "Capteur binaire qui indique si le câble est branché."
+      },
+      "car_connected_entity": {
+        "name": "La voiture signale le branchement",
+        "description": "Capteur binaire de la voiture elle-même indiquant qu'elle est sur ce chargeur. Avec plusieurs voitures sur un chargeur, il détermine laquelle charge ; il compte aussi lorsque le chargeur ne signale pas son câble."
+      },
+      "pause_switch": {
+        "name": "Interrupteur de pause",
+        "description": "Interrupteur qui met la charge en pause ; activé signifie en pause. Vide signifie que le chargeur s'arrête sur une puissance de charge de 0."
       },
       "departure_time": {
         "name": "Heure de départ",
