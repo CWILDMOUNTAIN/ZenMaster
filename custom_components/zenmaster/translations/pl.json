@@ -568,6 +568,9 @@
       "max_power_kw": {
         "name": "Maksymalna moc ładowania"
       },
+      "min_power_kw": {
+        "name": "Minimalna moc ładowania"
+      },
       "t_min": {
         "name": "Dolna granica"
       },
@@ -918,6 +921,10 @@
       "max_power_kw": {
         "name": "Maksymalna moc ładowania",
         "description": "Maksymalna moc ładowarki w kW."
+      },
+      "min_power_kw": {
+        "name": "Minimalna moc ładowania",
+        "description": "Moc ładowania w kW, poniżej której ładowarka nie może zejść."
       },
       "derate_entity": {
         "name": "Ograniczenie",

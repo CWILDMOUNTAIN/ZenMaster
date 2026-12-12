@@ -568,6 +568,9 @@
       "max_power_kw": {
         "name": "Maximale Ladeleistung"
       },
+      "min_power_kw": {
+        "name": "Minimale Ladeleistung"
+      },
       "t_min": {
         "name": "Untergrenze"
       },
@@ -918,6 +921,10 @@
       "max_power_kw": {
         "name": "Maximale Ladeleistung",
         "description": "Maximale Leistung der Wallbox in kW."
+      },
+      "min_power_kw": {
+        "name": "Minimale Ladeleistung",
+        "description": "Die Ladeleistung in kW, die das Ladegerät nicht unterschreiten kann."
       },
       "derate_entity": {
         "name": "Abregelung",

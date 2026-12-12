@@ -84,6 +84,13 @@ def test_a_remainder_under_the_charger_minimum_is_left_out() -> None:
     assert not plan[2:].any()
 
 
+def test_a_lower_charger_minimum_takes_the_remainder() -> None:
+    lp = _lp()
+    ev = _ev(lp, ChargeMode.maximum, target=60.0)  # 6 kWh to go: two full quarters and 0.5 kWh
+    ev.min_power_kw = 1.4
+    assert _plan(ev, lp)[:3] == pytest.approx([11.0, 11.0, 2.0])
+
+
 def test_ready_by_reaches_its_own_target_whatever_the_price() -> None:
     lp = _lp(buy=0.50, sell=0.40)  # every quarter above the price limit of 0.20
     ev = _ev(lp, ChargeMode.ready_by)

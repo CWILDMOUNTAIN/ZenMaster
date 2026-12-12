@@ -568,6 +568,9 @@
       "max_power_kw": {
         "name": "Maximaal laadvermogen"
       },
+      "min_power_kw": {
+        "name": "Minimaal laadvermogen"
+      },
       "t_min": {
         "name": "Ondergrens"
       },
@@ -918,6 +921,10 @@
       "max_power_kw": {
         "name": "Maximaal laadvermogen",
         "description": "Maximaal laadvermogen van de lader in kW."
+      },
+      "min_power_kw": {
+        "name": "Minimaal laadvermogen",
+        "description": "Het laadvermogen in kW waar de lader niet onder kan."
       },
       "derate_entity": {
         "name": "Begrenzing",

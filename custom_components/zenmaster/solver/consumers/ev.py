@@ -9,7 +9,6 @@ from ...config import ConfigField
 from ...consumer import HEAD, MANAGE, TAIL, ConsumerDevice
 from ...const import Phase, time_to_slot, watt_factor
 
-_CHARGER_MIN_KW = 4.2  # the wallbox cannot charge below this power
 _STEP_S = 30  # Solar follows the surplus at most once per this many seconds
 
 
@@ -17,7 +16,7 @@ class ChargeMode(IntEnum):
     maximum = 1  # straight to max, ignores price and solar
     ready_by = 2  # reach soc_target before departure, whatever the price
     price = 3  # opportunistic up to ev_max while it pays, no deadline
-    solar = 4  # the solar surplus into the car, at least 4.2 kW
+    solar = 4  # the solar surplus into the car, at least min_power_kw
     v2h = 5  # the car as house battery; not built yet, plans like price
 
 
@@ -38,6 +37,7 @@ class ElectricVehicle(SolverEntry, ConsumerDevice):
         ConfigField("charge_compensation_eur_kwh", {"number": {"mode": "box", "step": 0.01}}, section_key="behaviour"),
         ConfigField("capacity_kwh", {"number": {"mode": "box", "step": 0.1, "unit_of_measurement": "kWh"}}, section_key="expert"),
         ConfigField("max_power_kw", {"number": {"mode": "box", "step": 0.1, "unit_of_measurement": "kW"}}, section_key="expert"),
+        ConfigField("min_power_kw", {"number": {"mode": "box", "step": 0.1, "unit_of_measurement": "kW"}}, section_key="expert"),
         *TAIL,
     ]
 
@@ -51,6 +51,7 @@ class ElectricVehicle(SolverEntry, ConsumerDevice):
         self.connected = False  # the cable: read from HA each run, set from outside for a solver without HA
         self.capacity_kwh = 0.0
         self.max_power_kw = 0.0
+        self.min_power_kw = 4.2  # the wallbox cannot charge below this power (kW)
         self.ev_max_soc = 0.0
         self.soc_target = 0.0
         self.charge_compensation_eur_kwh = 0.0
@@ -88,7 +89,7 @@ class ElectricVehicle(SolverEntry, ConsumerDevice):
         lp.track(self.charge_power_entity, lambda _state: self.hass.async_create_task(self._write(self.ev_power.data[12])), back=True)
 
     def on_surplus(self, watts: float) -> None:
-        # Solar in a planned quarter: every 30 s the car takes its draw plus the mean surplus of those 30 s, at least 4.2 kW
+        # Solar in a planned quarter: every 30 s the car takes its draw plus the mean surplus of those 30 s, at least min_power_kw
         if self.ev_charge_mode is not ChargeMode.solar or self.ev_power.data[12] <= 0 or not self.charge_power_entity:
             return
         self._surplus_sum, self._surplus_count = self._surplus_sum + watts, self._surplus_count + 1
@@ -96,7 +97,7 @@ class ElectricVehicle(SolverEntry, ConsumerDevice):
             return
         mean = self._surplus_sum / self._surplus_count
         self._stepped, self._surplus_sum, self._surplus_count = time.time(), 0.0, 0
-        self.hass.async_create_task(self._write(max(_CHARGER_MIN_KW, min(self.max_power_kw, self._written_kw + mean / 1000))))
+        self.hass.async_create_task(self._write(max(self.min_power_kw, min(self.max_power_kw, self._written_kw + mean / 1000))))
 
     async def apply_power(self) -> None:
         # the planned charge power for this quarter
@@ -142,8 +143,8 @@ class ElectricVehicle(SolverEntry, ConsumerDevice):
             for c in range(12, 12 + slots_until_departure):
                 # Maximum takes the full charger power, Solar only the solar surplus of the quarter
                 cap = self.max_power_kw if self.ev_charge_mode is ChargeMode.maximum else min(self.max_power_kw, surplus[c - 12])
-                # wallbox cannot modulate below 4.2 kW: a quarter or remainder under it is left out
-                if max_kwh > 0 and (kwh := lp.phase_room(self.phase, c - 12, (want := min(max_kwh, cap * 0.25)))) >= _CHARGER_MIN_KW * 0.25:
+                # wallbox cannot modulate below min_power_kw: a quarter or remainder under it is left out
+                if max_kwh > 0 and (kwh := lp.phase_room(self.phase, c - 12, (want := min(max_kwh, cap * 0.25)))) >= self.min_power_kw * 0.25:
                     max_kwh -= kwh
                     self.ev_power.data[c] = kwh * 4
                     reasons.append({"at": c, "code": f"ev_{self.ev_charge_mode.name}", "v": {"kw": round(kwh * 4, 2), "cut": "phase" if kwh < want - 1e-6 else ""}})
@@ -158,8 +159,8 @@ class ElectricVehicle(SolverEntry, ConsumerDevice):
                     return 0.0, sell, ""
                 kwh = lp.phase_room(self.phase, i - 12, (want := max_kw if buy <= limit else min(max_kw, solar * (buy - sell) / (buy - limit))))
 
-                # wallbox cannot modulate below 4.2 kW
-                if kwh < _CHARGER_MIN_KW * 0.25:
+                # wallbox cannot modulate below min_power_kw
+                if kwh < self.min_power_kw * 0.25:
                     return 0.0, buy, ""
                 grid = max(0.0, kwh - solar)
                 price = ((kwh - grid) * sell + grid * buy) / kwh if kwh > 0 else buy
@@ -168,8 +169,8 @@ class ElectricVehicle(SolverEntry, ConsumerDevice):
 
             costs = [(i, affordable(i, lp.price_sell.data[i], lp.price_buy.data[i])) for i in range(12, 12 + slots_until_departure)]
             for rank, (i, (kwh, price, cut)) in enumerate(sorted(costs, key=lambda t: t[1][1]), 1):
-                # wallbox cannot modulate below 4.2 kW: a remainder under it is left out
-                if max_kwh > 0 and (kwh := min(max_kwh, kwh)) >= _CHARGER_MIN_KW * 0.25:
+                # wallbox cannot modulate below min_power_kw: a remainder under it is left out
+                if max_kwh > 0 and (kwh := min(max_kwh, kwh)) >= self.min_power_kw * 0.25:
                     self.ev_power.data[i] = kwh * 4
                     max_kwh -= kwh
                     reasons.append({"at": i, "code": f"ev_{self.ev_charge_mode.name}", "v": {"kw": round(kwh * 4, 2), "price": round(float(price), 4), "rank": rank, "of": len(costs), "cut": cut}})

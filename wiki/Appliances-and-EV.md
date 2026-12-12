@@ -80,7 +80,7 @@ Positive when the plan moved the cycle to a cheaper moment, negative when it did
 | Maximum | Full charger power from now on, ignores price and solar |
 | Ready by | Reach the departure target before the departure time, whatever the price |
 | Price (default) | Charge while it pays, up to the charge compensation price, no deadline |
-| Solar | Only the solar surplus, at least 4.2 kW |
+| Solar | Only the solar surplus, at least `min_power_kw` (default 4.2 kW) |
 | V2H (vehicle to home) | Not built yet; plans like Price |
 
 The mode holds for one session: when the cable is unplugged it goes back to Price.
@@ -91,7 +91,7 @@ The solar surplus per quarter is the solar forecast minus the planned house load
 
 ### Maximum and Solar
 
-Quarters are filled in time order. Maximum asks for the full charger power, Solar for the solar surplus of that quarter (at most the charger power). In Solar the charger then follows the live surplus: every 30 seconds it gets its last power plus the mean surplus of those 30 seconds, between 4.2 kW and the charger's maximum.
+Quarters are filled in time order. Maximum asks for the full charger power, Solar for the solar surplus of that quarter (at most the charger power). In Solar the charger then follows the live surplus: every 30 seconds it gets its last power plus the mean surplus of those 30 seconds, between `min_power_kw` and the charger's maximum.
 
 ### Price and Ready by: ranking the quarters
 
@@ -111,6 +111,6 @@ The quarters are sorted by this price, cheapest first, and filled until the ener
 
 ### Phase room and minimum power
 
-Every quarter is capped by the phase room: the lowest headroom under the phase limit on the car's phase (times three for a car on all phases), as kWh per quarter. The wallbox cannot charge below 4.2 kW, so a quarter, or a remainder, below 4.2 kW is left out. The explanation marks whether a quarter was cut by a full phase or by the price.
+Every quarter is capped by the phase room: the lowest headroom under the phase limit on the car's phase (times three for a car on all phases), as kWh per quarter. The wallbox cannot charge below `min_power_kw` (default 4.2 kW), so a quarter, or a remainder, below it is left out. The explanation marks whether a quarter was cut by a full phase or by the price.
 
 **In the code:** `custom_components/zenmaster/solver/consumers/appliance.py`, `custom_components/zenmaster/solver/consumers/ev.py`, `custom_components/zenmaster/solver/solver.py`
