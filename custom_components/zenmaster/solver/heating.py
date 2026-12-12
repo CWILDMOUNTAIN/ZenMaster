@@ -24,7 +24,6 @@ _KNEE, _KNEE_COP = 0.6, 0.64  # above this many kW each extra kW gives this shar
 _DEFROST = ((-3, 0.052), (0, 0.064), (3, 0.055), (6, 0.045), (9, 0.048), (99, 0.046))  # share of the heat the defrosts cost, per upper limit of the outdoor band (MHI season 2025-26, 0.4 kWh per defrost)
 _MORNING, _EVENING, _NIGHT = 7, 17, 23  # the house floor: t_min_day from the morning, t_min from the evening, t_min_night from the night
 _MASS_HOURS = 2.0  # the air hands its heat to the building mass in about this many hours (the cooldowns of the MHI house)
-_MIN_KW = 0.6  # the MHI runs from 0.6 kW (season 2025-26)
 _MIN_RUN = 2  # a run shorter than half an hour loses most of it to the start
 _SMOOTH = 0.25  # the mean of three quarters moves a quarter at most this share off its own plan
 
@@ -50,6 +49,7 @@ _BAND = [
 _AMBIENT = ConfigField("ambient", {"number": {"mode": "box", "step": 0.5}}, section_key="behaviour")
 _AMBIENT_ENTITY = ConfigField("ambient_entity", {"entity": {"filter": [{"domain": "sensor", "device_class": "temperature"}]}}, cast=str, required=False, section_key="link")
 _MAX_POWER = ConfigField("max_power", {"number": {"mode": "box", "step": 0.1, "unit_of_measurement": "kW"}}, required=False, section_key="plate")
+_MIN_POWER = ConfigField("min_power", {"number": {"mode": "box", "step": 0.1, "unit_of_measurement": "kW"}}, required=False, section_key="plate")
 _VOLUME = ConfigField("volume", {"number": {"mode": "box", "step": 10, "unit_of_measurement": "l"}}, required=False, section_key="plate")
 
 
@@ -221,7 +221,7 @@ class HeatingHeatPump(Heating):
               ConfigField("setpoint_entity", {"entity": {"filter": [{"domain": "climate"}, {"domain": "number"}, {"domain": "input_number"}, {"domain": "sensor"}]}}, cast=str, required=False, section_key="link"),
               ConfigField("control", {"select": {"options": _CONTROLS}}, cast=str, section_key="behaviour"), MANAGE, ConfigField("setpoint", {"number": {"mode": "box", "step": 0.5}}, section_key="behaviour"),
               ConfigField("day_drop", {"number": {"mode": "box", "step": 0.5, "unit_of_measurement": "K"}}, section_key="behaviour"), ConfigField("night_drop", {"number": {"mode": "box", "step": 0.5, "unit_of_measurement": "K"}}, section_key="behaviour"),
-              ConfigField("headroom", {"number": {"mode": "box", "step": 0.5, "unit_of_measurement": "K"}}, section_key="behaviour"), _MAX_POWER, *TAIL]
+              ConfigField("headroom", {"number": {"mode": "box", "step": 0.5, "unit_of_measurement": "K"}}, section_key="behaviour"), _MAX_POWER, _MIN_POWER, *TAIL]
     # the house calls its comfort target the setpoint, like a thermostat; the shared code reads the target of this quarter as t_min
     t_min = property(lambda self: self._target, lambda self, v: setattr(self, "setpoint", v))
     _target = 19.5  # the setpoint of this quarter; the shared __init__ reads t_min before this class sets it
@@ -229,6 +229,7 @@ class HeatingHeatPump(Heating):
     def __init__(self) -> None:
         super().__init__()
         self.t_min, self.day_drop, self.night_drop, self.headroom = 19.5, 1.0, 1.5, 1.0  # the setpoint, and how far the day and night may go under it and the plan above it
+        self.min_power = 0.6  # the heat pump runs from this power (kW)
         self.setpoint_entity = ""  # a climate, number or sensor that sets the setpoint instead of the number on the device
         self._target = self.setpoint
         self.ci, self.cm, self.him, self.ua, self.q_int = 8.0, 12.5, 2.4, 0.2, 0.4  # a typical house until the calibration has fitted this one
@@ -262,13 +263,13 @@ class HeatingHeatPump(Heating):
         await super().entry_prerun(lp, now)
 
     def _runs(self, p: np.ndarray) -> np.ndarray:
-        # what the MHI can make of the plan: a quarter from _MIN_KW goes as planned, a smaller one is saved up until it makes _MIN_KW
+        # what the heat pump can make of the plan: a quarter from min_power goes as planned, a smaller one is saved up until it makes min_power
         out, saved, ran = np.zeros_like(p), self._saved, self._ran
         for t, kw in enumerate(p):
-            # a run in its first _MIN_RUN quarters goes on at _MIN_KW, also when that leaves the savings short
-            if kw < _MIN_KW and ((saved := saved + kw) >= _MIN_KW or 0 < ran < _MIN_RUN):
-                out[t], saved = _MIN_KW, saved - _MIN_KW
-            elif kw >= _MIN_KW:
+            # a run in its first _MIN_RUN quarters goes on at min_power, also when that leaves the savings short
+            if kw < self.min_power and ((saved := saved + kw) >= self.min_power or 0 < ran < _MIN_RUN):
+                out[t], saved = self.min_power, saved - self.min_power
+            elif kw >= self.min_power:
                 out[t] = kw
             ran = ran + 1 if out[t] else 0
         return out
@@ -283,8 +284,8 @@ class HeatingHeatPump(Heating):
         p[12:12 + lp.horizon] = np.clip(np.convolve(np.pad(plan, (0, 2), "edge"), np.full(3, 1 / 3), "valid"), (1 - _SMOOTH) * plan, (1 + _SMOOTH) * plan)
         planned = float(p[12])
         p[12:12 + lp.horizon] = self._runs(p[12:12 + lp.horizon])
-        # where this quarter ends: a plan under _MIN_KW is saved and what was sent taken off, and the run lasts a quarter longer or stops
-        self._next = self._saved + (planned - float(p[12]) if planned < _MIN_KW else 0.0), self._ran + 1 if p[12] else 0
+        # where this quarter ends: a plan under min_power is saved and what was sent taken off, and the run lasts a quarter longer or stops
+        self._next = self._saved + (planned - float(p[12]) if planned < self.min_power else 0.0), self._ran + 1 if p[12] else 0
         # this quarter's plan in the type the entity takes, on its step and inside its range; written every quarter, a device falls back to its own curve without it
         if self.control_entity and lp.hass is not None and (state := lp.hass.states.get(self.control_entity)) is not None:
             a, kw, floor = state.attributes, float(self.power.dest.data[12]), self._tmin[0]

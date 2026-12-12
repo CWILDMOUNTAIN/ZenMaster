@@ -84,7 +84,7 @@ The only hard limit is the floor at 3 °C under the setpoint. If the room is alr
 The raw LP plan is post-processed before anything is sent:
 
 1. **Smoothing.** Each quarter becomes the mean of itself and the two quarters after it, but never more than 25 % off its own plan. A quarter that is slightly cheaper does not make the heat pump jump.
-2. **Minimum power.** The heat pump runs from 0.6 kW. A quarter planned below that is saved up until the savings reach 0.6 kW, and then runs at 0.6 kW.
+2. **Minimum power.** The heat pump runs from `min_power` (default 0.6 kW). A quarter planned below that is saved up until the savings reach `min_power`, and then runs at `min_power`.
 3. **Minimum run.** A run lasts at least two quarters: a run shorter than half an hour loses most of its heat to the start. The savings carry over from one quarter to the next.
 
 The plan is shown in steps of 0.1 kW.

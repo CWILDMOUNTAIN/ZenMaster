@@ -551,6 +551,9 @@
       "max_power": {
         "name": "max_power"
       },
+      "min_power": {
+        "name": "min_power"
+      },
       "volume": {
         "name": "volume"
       }

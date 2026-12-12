@@ -589,6 +589,9 @@
       "max_power": {
         "name": "Electrical power"
       },
+      "min_power": {
+        "name": "Minimum power"
+      },
       "volume": {
         "name": "Volume"
       },
@@ -843,6 +846,10 @@
       "max_power": {
         "name": "Electrical power",
         "description": "Maximum electrical power in kW the solver may schedule."
+      },
+      "min_power": {
+        "name": "Minimum power",
+        "description": "The electrical power in kW the heat pump runs from."
       },
       "volume": {
         "name": "Volume",

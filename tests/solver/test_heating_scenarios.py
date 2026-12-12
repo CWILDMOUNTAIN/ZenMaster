@@ -424,6 +424,10 @@ def test_the_plan_only_keeps_runs_the_heat_pump_can_make() -> None:
     assert HeatingHeatPump()._runs(np.array([2.5, 0.0, 0.0, 0.4, 0.4, 0.4, 0.4])) == pytest.approx([2.5, 0.6, 0.0, 0.0, 0.0, 0.6, 0.6])
     # a plan from 0.6 kW keeps its shape, a gap of one quarter stays a gap once the half hour is run
     assert HeatingHeatPump()._runs(np.array([2.5, 2.5, 0.0, 0.9, 0.6])) == pytest.approx([2.5, 2.5, 0.0, 0.9, 0.6])
+    # a smaller heat pump runs from its own min_power
+    small = HeatingHeatPump()
+    small.min_power = 0.3
+    assert small._runs(np.full(4, 0.2)) == pytest.approx([0.0, 0.3, 0.3, 0.0])
 
 
 def test_the_savings_carry_over_to_the_next_plan() -> None:
