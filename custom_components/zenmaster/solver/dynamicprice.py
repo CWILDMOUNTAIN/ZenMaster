@@ -454,7 +454,7 @@ class Provider:
         self.fixed_cost_per_day = pick("fixed_cost_per_day")
         self.export_factor = pick("export_factor", 1.0)
         self.export_markup = pick("export_markup")
-        self.publish = time.fromisoformat(land.get("publish", "13:00"))
+        self.publish = time.fromisoformat(entry.get("publish", land.get("publish", "13:00")))
 
         await self.fit_shape_model(dynamic_price, now)
 
