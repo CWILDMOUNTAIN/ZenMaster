@@ -431,12 +431,13 @@ def test_update_wear_computes_cycles_and_rte(monkeypatch) -> None:
     assert rte == [pytest.approx((21.6 - 1.0) / 24.0 * 100)]  # the 10% SoC drop corrects 1 kWh off the output
 
 
-def _plan(dist: Distribution, charge: float, discharge: float, buy: float, sell: float) -> None:
-    # the plan columns the mode derives from, all reading slot 12 = now: one battery's AC flows, the fleet sums and the grid
+def _plan(dist: Distribution, charge: float, discharge: float, buy: float, sell: float, probe: float = 0.0) -> None:
+    # the plan columns the mode derives from, all reading slot 12 = now: one battery's AC flows, the fleet sums, the grid and the stored probe
     col = lambda v: SimpleNamespace(dest=SimpleNamespace(data=[0.0] * 12 + [v]))
     dist.solver_entry._units = [SimpleNamespace(charge=col(charge), discharge=col(discharge))]
     dist.solver_entry._bat_charge, dist.solver_entry._bat_discharge = col(charge), col(discharge)
     dist.solver_entry.grid_buy, dist.solver_entry.grid_sell = col(buy), col(sell)
+    dist.solver_entry._probe_store = col(probe)
 
 
 def test_selling_to_the_grid_forces_the_plan_setpoint() -> None:
@@ -460,6 +461,15 @@ def test_without_grid_trade_the_matching_modes_stay() -> None:
     assert dist.solver_entry._plan_direction() is DistributionMode.SMART_DISCHARGING
     _plan(dist, 0.0, 0.0, 0.0, 0.0)
     assert dist.solver_entry._plan_direction() is DistributionMode.OFF
+
+
+def test_a_stored_probe_lets_real_surplus_into_the_packs() -> None:
+    # the plan keeps the probe in the packs: discharging becomes smart both ways, standing still becomes charging on surplus
+    dist = make_distribution([FakeDevice("d1", 60.0)])
+    _plan(dist, 0.0, 0.07, 0.0, 0.0, probe=0.04)
+    assert dist.solver_entry._plan_direction() is DistributionMode.SMART
+    _plan(dist, 0.0, 0.0, 0.0, 0.0, probe=0.04)
+    assert dist.solver_entry._plan_direction() is DistributionMode.SMART_CHARGING
 
 
 def test_manual_follows_the_plan_only_while_optimize_is_on() -> None:
@@ -588,9 +598,10 @@ def test_an_empty_pack_does_not_let_the_other_phases_charge_for_it() -> None:
     assert meters[2] == 1000 and meters[3] == 1000, f"the free phases charged for a delivery that never came: {meters}"
 
 
-def _solve(dist: Distribution, buy: list[float], sell: list[float], meters: dict | None = None, load: list[float] | None = None, consumers: dict[str, list[float]] | None = None) -> None:
+def _solve(dist: Distribution, buy: list[float], sell: list[float], meters: dict | None = None, load: list[float] | None = None, consumers: dict[str, list[float]] | None = None, solar: list[float] | None = None) -> None:
     # one real solve over 96 quarters: buy per quarter from now, sell per quarter from now including what lies past the horizon,
-    # the forecast of the batteries' own panels per meter, house load on L1, and per consumer id the power it placed itself at, a load on L1 as well
+    # the forecast of the batteries' own panels per meter, house load on L1, and per consumer id the power it placed itself at, a load on L1 as well;
+    # solar is the house panels' forecast in kW, and where it is given it is also the daylight the probe follows
     lp = LpSolver(track=lambda *a, **k: None, horizon=96)
 
     class _Inputs(SolverEntry):
@@ -598,10 +609,16 @@ def _solve(dist: Distribution, buy: list[float], sell: list[float], meters: dict
             lp.price_buy, lp.price_sell = lp.data("price_buy", "euro", 2), lp.data("price_sell", "euro", 2)
             lp.globals["solar_meters"] = meters or {}
             self.placed = {key: lp.data(f"{key}_power", "kW") for key in consumers or {}}
+            if solar is not None:
+                lp.sun = lp.data("sun", "W/m2", 2)
+                self.pv = lp.column(tags=("supply",))
 
         async def entry_prerun(self, lp: LpSolver, now: datetime) -> None:
             lp.price_buy.data[12 : 12 + len(buy)] = buy
             lp.price_sell.data[12 : 12 + len(sell)] = sell
+            if solar is not None:
+                lp.sun.data[12 : 12 + len(solar)] = solar
+                self.pv.lower[:] = self.pv.upper[:] = solar
             if load is not None:
                 lp.l1[:] += load
             for key, sd in self.placed.items():
@@ -660,6 +677,32 @@ def test_a_slow_battery_starts_charging_earlier() -> None:
     _solve(dist, [0.20 - 0.005 * t for t in range(16)] + [1.0] * 80, [0.0] * 16 + [0.60] * 16 + [0.0] * 160)
     first = lambda u: next(t for t, v in enumerate(_series(u.charge)) if v > 0.01)
     assert first(_unit(dist, slow)) < first(_unit(dist, fast)), "the slow battery must start before the fast one"
+
+
+def test_the_probe_is_stored_when_the_pack_does_not_fill_up() -> None:
+    # a little sun now, the house needs 1 kW all day, buying costs 40 cent now and 30 later, selling 15: the pack covers the house now
+    # and never fills up again, so a kWh of surplus now saves 30 cent later; the plan stores the probe and real surplus may charge
+    dist = make_distribution([FakeDevice("d1", 50.0)])
+    _solve(dist, [0.40] * 4 + [0.30] * 92, [0.15] * 192, load=[1.0] * 96, solar=[0.1] * 4 + [0.0] * 92)
+    assert dist.solver_entry._probe_store.dest.data[12] == pytest.approx(0.04, abs=1e-6)
+    assert dist.solver_entry._plan_direction() is DistributionMode.SMART
+
+
+def test_the_probe_is_sold_when_the_pack_fills_up_anyway() -> None:
+    # the same morning, but from the next hour 5 kW of sun fills the pack for free and the rest goes out at 10 cent:
+    # a kWh stored now only pushes a later one out, so the probe goes out now at 15 cent; the plan even sells from the pack now, real surplus is not stored
+    dist = make_distribution([FakeDevice("d1", 50.0)])
+    _solve(dist, [0.40] * 4 + [0.30] * 92, [0.15] * 4 + [0.10] * 188, load=[1.0] * 96, solar=[0.1] * 4 + [5.0] * 36 + [0.0] * 56)
+    assert dist.solver_entry._probe_store.dest.data[12] == pytest.approx(0.0, abs=1e-6)
+    assert dist.solver_entry._plan_direction() is DistributionMode.INDIVIDUAL
+
+
+def test_a_full_pack_without_a_use_sells_the_probe() -> None:
+    # full, no house load, a kWh in the pack is only worth what selling it at the end brings: the probe goes out and the packs stay off
+    dist = make_distribution([FakeDevice("d1", 100.0)])
+    _solve(dist, [0.30] * 96, [0.15] * 192, solar=[0.1] * 4 + [0.0] * 92)
+    assert dist.solver_entry._probe_store.dest.data[12] == pytest.approx(0.0, abs=1e-6)
+    assert dist.solver_entry._plan_direction() is DistributionMode.OFF
 
 
 def test_the_fleet_columns_are_the_sum_of_the_batteries() -> None:
