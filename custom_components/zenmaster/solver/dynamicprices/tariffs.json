@@ -21,7 +21,8 @@
     "export_markup": 0.077,
     "providers": {
       "wholesale": {},
-      "enbw": {"import_markup": 0.0, "fixed_cost_per_day": 0.58}
+      "enbw": {"import_markup": 0.0, "fixed_cost_per_day": 0.58},
+      "octopus": {"publish": "17:00"}
     }
   },
   "BE": {

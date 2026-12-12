@@ -54,6 +54,7 @@ class Forecast(SolverEntry):
         self._held = False  # the panels are held back right now
         self._kwh: dict[int, float] = {}  # the house load counter at the first run of the last quarters, by slot
         self._m15 = None  # the last Open-Meteo payload that came in; a failed fetch plans on it
+        self._meteo_quarter = None  # the quarter of the last Open-Meteo call, None until the stored one is read
 
     def entry_config(self, lp: LpSolver):
         # publish location on the shared blackboard so other entries (e.g. Heating.calibrate) can fetch weather
@@ -106,16 +107,24 @@ class Forecast(SolverEntry):
             "timezone": "UTC",
             "forecast_minutely_15": 672,
         }
-        try:
-            session = async_get_clientsession(self.hass)  # HA's shared session, never closed here
-            async with session.get(OPEN_METEO_URL,params=params, timeout=_HTTP_TIMEOUT) as resp:
-                resp.raise_for_status()
-                self._m15 = (await resp.json())["minutely_15"]
-        except (aiohttp.ClientError, asyncio.TimeoutError, KeyError) as err:
-            # an outage at Open-Meteo keeps the last forecast, else the plan sees a week without sun
-            _LOGGER.warning("prerun meteo fetch: %s%s", err, ", planning on the last forecast" if self._m15 else "")
-            if self._m15 is None:
-                return
+        # the quarter of the last call and its payload survive a restart, so a restart within the quarter plans on that payload
+        if self._meteo_quarter is None:
+            stored = await self.load_params(self.hass)
+            self._meteo_quarter, self._m15 = stored.get("quarter", 0), self._m15 or stored.get("m15")
+        # Open-Meteo at most once per quarter, also after a failure: a solve in between, from a device going on- or offline or any other trigger, plans on the last forecast
+        if (quarter := int(now.timestamp()) // 900) != self._meteo_quarter:
+            self._meteo_quarter = quarter
+            try:
+                session = async_get_clientsession(self.hass)  # HA's shared session, never closed here
+                async with session.get(OPEN_METEO_URL,params=params, timeout=_HTTP_TIMEOUT) as resp:
+                    resp.raise_for_status()
+                    self._m15 = (await resp.json())["minutely_15"]
+            except (aiohttp.ClientError, asyncio.TimeoutError, KeyError) as err:
+                # an outage at Open-Meteo keeps the last forecast, else the plan sees a week without sun
+                _LOGGER.warning("prerun meteo fetch: %s%s", err, ", planning on the last forecast" if self._m15 else "")
+            await self.save_params(self.hass, {"quarter": quarter, "m15": self._m15})
+        if self._m15 is None:
+            return
         m15 = self._m15
 
         # offset = index of 'now' in the payload, so buffer slot s maps to payload index offset+s.

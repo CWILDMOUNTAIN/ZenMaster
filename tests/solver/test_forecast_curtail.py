@@ -121,10 +121,22 @@ def test_a_failed_meteo_fetch_plans_on_the_last_forecast(monkeypatch) -> None:
 
     monkeypatch.setattr(module, "async_get_clientsession", lambda hass: SimpleNamespace(get=lambda *a, **k: _Resp()))
     h = 8
-    f = Forecast()
-    f.hass, f._last_cal, f._poa = SimpleNamespace(), NOW.date(), {"sensor.pv": (np.full(96, 0.002), 0.001)}
-    f.solar, f.temp, f.wind, f.sun = (SimpleNamespace(data=np.zeros(7 * 96)) for _ in range(4))
-    f.solar_lp, f.meters = SimpleNamespace(upper=np.zeros(h), lower=np.zeros(h)), {}
+    stored = {}
+
+    async def save(hass, params):
+        stored.update(params)
+
+    async def load(hass):
+        return dict(stored)
+
+    def forecast() -> Forecast:
+        f = Forecast()
+        f.hass, f._last_cal, f._poa = SimpleNamespace(), NOW.date(), {"sensor.pv": (np.full(96, 0.002), 0.001)}
+        f.solar, f.temp, f.wind, f.sun = (SimpleNamespace(data=np.zeros(7 * 96)) for _ in range(4))
+        f.solar_lp, f.meters, f.save_params, f.load_params = SimpleNamespace(upper=np.zeros(h), lower=np.zeros(h)), {}, save, load
+        return f
+
+    f = forecast()
     lp = SimpleNamespace(horizon=h, globals={})
     asyncio.run(f.entry_prerun(lp, NOW))
     assert np.allclose(f.solar_lp.upper, 1.1)  # 0.002 * 500 + 0.001 * 100 kW
@@ -132,4 +144,10 @@ def test_a_failed_meteo_fetch_plans_on_the_last_forecast(monkeypatch) -> None:
     # the next quarter the bounds start at zero again and the fetch fails
     f.solar_lp.upper[:] = 0.0
     asyncio.run(f.entry_prerun(lp, NOW + timedelta(minutes=15)))
+    assert np.allclose(f.solar_lp.upper, 1.1)
+
+    # a solve later in that quarter and a restart within it make no call: no answer is left, a call would fail on the empty list
+    asyncio.run(f.entry_prerun(lp, NOW + timedelta(minutes=20)))
+    f = forecast()
+    asyncio.run(f.entry_prerun(lp, NOW + timedelta(minutes=25)))
     assert np.allclose(f.solar_lp.upper, 1.1)
