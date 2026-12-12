@@ -568,6 +568,9 @@
       "max_power_kw": {
         "name": "Puissance de charge maximale"
       },
+      "min_power_kw": {
+        "name": "Puissance de charge minimale"
+      },
       "t_min": {
         "name": "Limite basse"
       },
@@ -918,6 +921,10 @@
       "max_power_kw": {
         "name": "Puissance de charge maximale",
         "description": "Puissance maximale de la borne en kW."
+      },
+      "min_power_kw": {
+        "name": "Puissance de charge minimale",
+        "description": "La puissance de charge en kW en dessous de laquelle le chargeur ne peut pas descendre."
       },
       "derate_entity": {
         "name": "Bridage",

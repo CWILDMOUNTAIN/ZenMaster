@@ -568,6 +568,9 @@
       "max_power_kw": {
         "name": "Maximum charge power"
       },
+      "min_power_kw": {
+        "name": "Minimum charge power"
+      },
       "t_min": {
         "name": "Lower bound"
       },
@@ -918,6 +921,10 @@
       "max_power_kw": {
         "name": "Maximum charge power",
         "description": "Maximum power of the charger in kW."
+      },
+      "min_power_kw": {
+        "name": "Minimum charge power",
+        "description": "The charge power in kW the charger cannot go below."
       },
       "derate_entity": {
         "name": "Curtailment",
